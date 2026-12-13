@@ -87,6 +87,17 @@ própria DO. Nenhuma ação humana faz parte do caminho feliz — **não rode
 migration à mão "por garantia"** (ver 3.3: fazer isso mascara falha do
 pipeline em vez de revelá-la).
 
+**Pré-requisito único, de uma vez só, antes do primeiro deploy depois
+da Fase 127-A1**: o Job `imob2` precisa ter `MIGRATE_DEPLOY_MODE=apply`
+configurado nas variáveis de ambiente do próprio Job component, no
+painel da DO (Settings do Job, não do serviço web). Sem isso, o Job
+falha com exit 1 em **qualquer** deploy — inclusive um deploy cujo
+único propósito é trocar outra variável de ambiente — e bloqueia o
+release inteiro (ver `src/lib/migrate-deploy-decisao.ts`: não há padrão
+implícito, de propósito). Um deploy que só troca variável de ambiente
+(ex.: rotação de `DATABASE_URL`) deve usar
+`MIGRATE_DEPLOY_MODE=skip-intentional` só naquela execução.
+
 **O que é versionado e o que não é** — a distinção importa, porque só
 metade disto pode ser auditada a partir deste repositório:
 

@@ -60,6 +60,20 @@ export async function enviarEmailContato({
   // Nunca inclui ID interno nenhum, só o aviso.
   avisoConflitoDedup?: boolean;
 }) {
+  // Fase 126 — organização demo (vitrine pública) nunca dispara e-mail real:
+  // quem preenche o formulário de contato ali é só visitante testando o
+  // produto, não um lead de verdade para o dono da organização.
+  const organization = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: { isDemo: true },
+  });
+  if (organization?.isDemo) {
+    logger.info("Organização demo — e-mail de contato não foi enviado", {
+      modulo: "email",
+    });
+    return;
+  }
+
   const cliente = obterCliente();
   if (!cliente) {
     logger.warn("RESEND_API_KEY não configurada — e-mail de contato não foi enviado", {
