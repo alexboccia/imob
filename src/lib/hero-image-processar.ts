@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import type { Metadata } from "sharp";
 import {
   HERO_LARGURA_MINIMA,
   HERO_ALTURA_MINIMA,
@@ -27,7 +28,7 @@ export type ResultadoProcessamentoHero =
   | { ok: false; erro: string; status: number };
 
 export async function processarImagemHero(bytesOriginais: Buffer): Promise<ResultadoProcessamentoHero> {
-  let metadata: sharp.Metadata;
+  let metadata: Metadata;
   try {
     metadata = await sharp(bytesOriginais, { limitInputPixels: LIMITE_PIXELS_ENTRADA }).metadata();
   } catch {

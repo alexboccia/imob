@@ -5,6 +5,7 @@
 // (route.ts): este módulo não decide finalidade, não escolhe preço, não
 // consulta banco — só desenha o que mandarem desenhar.
 import sharp from "sharp";
+import type { Sharp, OverlayOptions } from "sharp";
 import type { FormatoAnuncio } from "@/lib/anuncio-imovel";
 import { formatarTelefoneExibicao } from "@/lib/telefone";
 
@@ -236,7 +237,7 @@ export async function renderizarAnuncio(
   const bytesFoto = await buscarBytesSeguro(fontes.fotoUrl);
   if (!bytesFoto) return { ok: false, erro: "Não foi possível carregar a foto selecionada." };
 
-  let fotoBase: sharp.Sharp;
+  let fotoBase: Sharp;
   try {
     fotoBase = sharp(bytesFoto, { limitInputPixels: LIMITE_PIXELS_ENTRADA })
       .rotate()
@@ -251,7 +252,7 @@ export async function renderizarAnuncio(
   }
 
   const svgOverlay = Buffer.from(montarSvgOverlay(formato, dados));
-  const composicoes: sharp.OverlayOptions[] = [{ input: svgOverlay, top: 0, left: 0 }];
+  const composicoes: OverlayOptions[] = [{ input: svgOverlay, top: 0, left: 0 }];
 
   // Logo é best-effort: falha no download/decodificação nunca derruba o
   // criativo inteiro (seção 2 — ausência de logo é um layout válido sem

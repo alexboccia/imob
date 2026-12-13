@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import type { Metadata } from "sharp";
 import {
   IMOVEL_LARGURA_MAXIMA_ARMAZENADA,
   IMOVEL_QUALIDADE_WEBP,
@@ -31,7 +32,7 @@ export type ResultadoProcessamentoImovel =
 export async function processarImagemImovel(
   bytesOriginais: Buffer
 ): Promise<ResultadoProcessamentoImovel> {
-  let metadata: sharp.Metadata;
+  let metadata: Metadata;
   try {
     metadata = await sharp(bytesOriginais, { limitInputPixels: LIMITE_PIXELS_ENTRADA }).metadata();
   } catch {
