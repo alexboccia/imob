@@ -9,6 +9,8 @@ import {
   criarPlatformOperator,
   destruirPlatformOperator,
   criarSubscriptionTrial,
+  criarMembro,
+  criarUsuario,
 } from "@/test/fixtures";
 
 // requirePlatformOperator mora no MESMO módulo que `auth` aqui
@@ -846,6 +848,57 @@ describe("Fase P.9 — alterarPlano (upgrade/downgrade)", () => {
       formData({ planId: planoDestino.id })
     );
     expect(resultado.success).toBe(true);
+  });
+
+  // Fase 124 (item 12 — upgrade/downgrade) — AI/AJ/AK só exercitam
+  // PROPERTIES, mas FEATURES_GUARD_DOWNGRADE (organizations/[id]/actions.ts)
+  // itera as 3 features (PROPERTIES, USERS, CRM_CLIENTS) pelo mesmo
+  // caminho de código. Faltava prova de que o guard bloqueia de fato por
+  // USERS e por CRM_CLIENTS, não só por PROPERTIES.
+  test("AI2) downgrade bloqueado quando uso atual excede o novo limite (usuários)", async () => {
+    const operador = await autenticarComoOperador();
+    operadorId = operador.id;
+    cenario = await criarCenario({ limites: { USERS: 100 } });
+    // O próprio cenário já cria 1 membro (OWNER) — mais 2 fecham em 3.
+    const u1 = await criarUsuario();
+    await criarMembro({ organizationId: cenario.organization.id, userId: u1.id, role: "BROKER" });
+    const u2 = await criarUsuario();
+    await criarMembro({ organizationId: cenario.organization.id, userId: u2.id, role: "BROKER" });
+
+    planoDestino = await criarPlano({ limites: { USERS: 2 } });
+
+    const resultado = await alterarPlano(
+      cenario.organization.id,
+      ESTADO_INICIAL_ACAO,
+      formData({ planId: planoDestino.id })
+    );
+    expect(resultado.success).toBe(false);
+    expect(resultado.message).toContain("USERS");
+
+    const organizacao = await prisma.organization.findUniqueOrThrow({ where: { id: cenario.organization.id } });
+    expect(organizacao.planId).toBe(cenario.plano.id);
+  });
+
+  test("AI3) downgrade bloqueado quando uso atual excede o novo limite (clientes CRM)", async () => {
+    const operador = await autenticarComoOperador();
+    operadorId = operador.id;
+    cenario = await criarCenario({ limites: { CRM_CLIENTS: 100 } });
+    await criarPessoa({ organizationId: cenario.organization.id });
+    await criarPessoa({ organizationId: cenario.organization.id });
+    await criarPessoa({ organizationId: cenario.organization.id });
+
+    planoDestino = await criarPlano({ limites: { CRM_CLIENTS: 2 } });
+
+    const resultado = await alterarPlano(
+      cenario.organization.id,
+      ESTADO_INICIAL_ACAO,
+      formData({ planId: planoDestino.id })
+    );
+    expect(resultado.success).toBe(false);
+    expect(resultado.message).toContain("CRM_CLIENTS");
+
+    const organizacao = await prisma.organization.findUniqueOrThrow({ where: { id: cenario.organization.id } });
+    expect(organizacao.planId).toBe(cenario.plano.id);
   });
 
   test("AL) override de organização sobrevive à troca de plano (sem planId na tabela)", async () => {
