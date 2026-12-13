@@ -13,6 +13,10 @@
 # testing
 /coverage
 
+# backups de banco (pg_dump) — nunca commitar dado real nem dump local
+# (Fase 120, auditoria de backup/restore Neon)
+/backups
+
 # next.js
 /.next/
 /out/
