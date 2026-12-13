@@ -60,7 +60,7 @@ const TODOS_NAV_LINKS: {
     icone: "comissoes",
     grupo: "Gestão comercial",
   },
-  { href: "/app/pipeline", label: "Pipeline", modulo: "crm", icone: "pipeline", grupo: "Gestão comercial" },
+  { href: "/app/pipeline", label: "Pipeline", modulo: "pipeline", icone: "pipeline", grupo: "Gestão comercial" },
 
   // CADASTROS E ORGANIZAÇÃO — catálogos por organização.
   {

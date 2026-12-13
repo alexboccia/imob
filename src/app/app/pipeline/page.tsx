@@ -102,6 +102,22 @@ export default async function PipelinePage({
     );
   }
 
+  // Fase 122-A (AUD-121-002) — Pipeline é um módulo comercial independente
+  // do CRM: BASICO mantém CRM (clientes/negociações, agenda, analytics),
+  // mas não tem o board do Pipeline. Checagem de "crm" acima permanece
+  // (sem CRM não há negociação nenhuma pra mostrar); esta é a segunda
+  // porta, específica do Pipeline.
+  if (!(await hasModule(organizationId, "pipeline"))) {
+    return (
+      <div className="max-w-3xl">
+        <ModuloBloqueado
+          titulo="Pipeline não incluído no seu plano"
+          descricao="Disponível nos planos PRO e PREMIUM — fale com a gente para fazer upgrade."
+        />
+      </div>
+    );
+  }
+
   const filtros = interpretarFiltrosPipeline(params);
   // Fase 18 — fuso comercial da organização, resolvido UMA vez e
   // repassado às queries e a todos os cards: "pendência" é uma visita

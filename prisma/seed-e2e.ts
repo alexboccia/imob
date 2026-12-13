@@ -505,7 +505,9 @@ async function main() {
   const planoCompleto = await garantirPlano({
     code: "E2E-COMPLETO",
     name: "Plano E2E completo",
-    modulosHabilitados: ["core", "properties", "crm"],
+    // Fase 122-A (AUD-121-002) — "pipeline" é módulo próprio, independente
+    // de "crm", desde que o board do Pipeline passou a exigir os dois.
+    modulosHabilitados: ["core", "properties", "crm", "pipeline"],
   });
   const orgA = await garantirOrganizacaoComDono({
     slug: orgSlugA,
@@ -541,7 +543,10 @@ async function main() {
     code: "E2E-BASICO",
     name: "Plano E2E básico",
     modulosHabilitados: ["core", "properties"],
-    modulosDesabilitados: ["crm"],
+    // Fase 122-A (AUD-121-002) — "pipeline" explicitamente desabilitado
+    // aqui (não só ausente) para deixar claro que BASICO nunca tem board
+    // de Pipeline, mesmo que um dia volte a ter CRM habilitado.
+    modulosDesabilitados: ["crm", "pipeline"],
     limites: { PROPERTIES: 20, USERS: 2 },
   });
   const orgB = await garantirOrganizacaoComDono({
