@@ -8,6 +8,7 @@ import { verificarConvite, consumirConvite } from "@/lib/acesso-token";
 import { CUSTO_BCRYPT, senhaSchema } from "@/lib/senha";
 import { logActivity } from "@/lib/activity-log";
 import { type ActionState, erroGenerico, erroValidacao } from "@/lib/action-result";
+import { verificarLimiteUsuarios, LimiteDoPlanoError } from "@/lib/entitlements";
 
 const definirSenhaSchema = z.object({ senha: senhaSchema });
 
@@ -49,31 +50,61 @@ export async function definirSenhaConvite(
     senhaHash = await bcrypt.hash(parsed.data.senha, CUSTO_BCRYPT);
   }
 
+  // Fase 126 (achado da Fase 124, AUD de limite de usuários) —
+  // verificarLimiteUsuarios era checado só na CRIAÇÃO do convite
+  // (convidarUsuario), que nunca eleva a contagem de ACTIVE que a
+  // própria checagem lê. Aceitar o convite é o passo que DE FATO eleva
+  // essa contagem, e nunca era revalidado aqui — uma organização podia
+  // terminar com mais usuários ativos do que o plano permite, só pela
+  // sequência normal convite→aceite, sem nenhuma concorrência
+  // envolvida. Corrigido aplicando a MESMA regra já existente (nunca
+  // uma regra nova) no momento em que ela de fato passa a valer: dentro
+  // da transação, depois do token confirmado válido, antes de ativar o
+  // vínculo. LANÇAR (não só devolver false) é obrigatório aqui — o
+  // callback do $transaction só reverte com uma exceção; devolver false
+  // sem lançar comitaria o consumirConvite acima mesmo assim, queimando
+  // o token de um convite que não foi de fato ativado.
+
   // Tudo numa transaction, com o CONSUMO DO TOKEN como primeira
   // operação: se duas requisições chegarem juntas, só uma casa a guarda
   // `usedAt: null` e a outra sai sem efeito nenhum.
-  const efetivado = await prisma.$transaction(async (tx) => {
-    if (!(await consumirConvite(tx, resultado.tokenId))) return false;
+  let efetivado: boolean;
+  try {
+    efetivado = await prisma.$transaction(async (tx) => {
+      if (!(await consumirConvite(tx, resultado.tokenId))) return false;
 
-    if (senhaHash) {
-      await tx.user.update({
-        where: { id: resultado.userId },
-        data: { passwordHash: senhaHash, active: true, passwordChangedAt: new Date() },
+      await verificarLimiteUsuarios(resultado.organizationId);
+
+      if (senhaHash) {
+        await tx.user.update({
+          where: { id: resultado.userId },
+          data: { passwordHash: senhaHash, active: true, passwordChangedAt: new Date() },
+        });
+      }
+      // updateMany, não update: a chave natural aqui é (organização,
+      // usuário), e o vínculo só é ativado se ainda existir — um admin
+      // que revogou o convite no meio do caminho não é sobrescrito.
+      await tx.organizationMember.updateMany({
+        where: {
+          organizationId: resultado.organizationId,
+          userId: resultado.userId,
+          status: "INVITED",
+        },
+        data: { status: "ACTIVE" },
       });
-    }
-    // updateMany, não update: a chave natural aqui é (organização,
-    // usuário), e o vínculo só é ativado se ainda existir — um admin
-    // que revogou o convite no meio do caminho não é sobrescrito.
-    await tx.organizationMember.updateMany({
-      where: {
-        organizationId: resultado.organizationId,
-        userId: resultado.userId,
-        status: "INVITED",
-      },
-      data: { status: "ACTIVE" },
+      return true;
     });
-    return true;
-  });
+  } catch (erro) {
+    if (erro instanceof LimiteDoPlanoError) {
+      // Transação revertida inteira pelo throw — o token segue válido,
+      // não usado. A pessoa convidada pode tentar de novo depois.
+      return erroGenerico(
+        "Não foi possível ativar seu acesso agora: a organização atingiu o limite de usuários do plano. " +
+          "Entre em contato com o administrador da imobiliária — o convite continua válido."
+      );
+    }
+    throw erro;
+  }
 
   if (!efetivado) return erroGenerico("Convite inválido ou expirado.");
 

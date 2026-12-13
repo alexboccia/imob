@@ -364,6 +364,90 @@ describe("aceitação do convite", () => {
     return { cenario, usuario, token: tokenDoLink(convitesEnviados[0].link) };
   }
 
+  // Fase 124 (item 9) — achado real durante a investigação de
+  // concorrência dos limites: verificarLimiteUsuarios (checado em
+  // convidarUsuario) conta APENAS vínculos com status ACTIVE
+  // (src/lib/entitlements.ts). Um convite novo nasce com status
+  // INVITED, então criar convites nunca eleva essa contagem — o
+  // controle no momento do convite só impede convidar quando o número
+  // de membros JÁ ATIVOS já está no limite, não limita quantos convites
+  // pendentes podem existir. definirSenhaConvite (ativação) nunca
+  // chama verificarLimiteUsuarios: não há NENHUMA checagem de limite no
+  // momento em que o vínculo passa a ACTIVE. Consequência: uma
+  // organização no limite de usuários pode convidar várias pessoas
+  // (todas aceitas como INVITED, sem contar no limite) e, se todas
+  // aceitarem, terminar com mais membros ATIVOS do que o plano permite —
+  // sem nenhuma concorrência envolvida, só a sequência normal
+  // convite→aceite. Este teste comprova o comportamento ATUAL (não
+  // corrigido nesta fase: decidir o que deveria acontecer a uma
+  // ativação que ultrapassaria o limite — recusar, avisar o
+  // administrador, permitir mesmo assim — é uma decisão de produto, não
+  // só técnica, e não está definida). Ver docs/tecnico/fase-124-comercializacao/.
+  // Fase 126 — corrige o gap encontrado e documentado na Fase 124
+  // ("GAP CONHECIDO"): definirSenhaConvite agora revalida
+  // verificarLimiteUsuarios antes de ativar o vínculo. Convidar
+  // continua sem elevar a contagem de ACTIVE (comportamento inalterado,
+  // nunca foi o problema); o que muda é que o ACEITE agora respeita o
+  // limite no momento em que ele de fato passaria a valer.
+  test("aceitar além do limite de usuários do plano é bloqueado; o convite permanece válido para tentar depois", async () => {
+    const cenario = await criarCenario({
+      modulos: ["core", "properties", "crm"],
+      limites: { USERS: 2 },
+    });
+    cenarios.push(cenario);
+    await autenticarComo(cenario);
+    // Limite 2, 1 ACTIVE (o OWNER) — convidar 3 pessoas continua
+    // permitido (INVITED nunca conta), mas só a primeira aceitação deve
+    // conseguir ativar (1 OWNER + 1 = 2, no limite); a segunda e a
+    // terceira devem ser recusadas na ativação.
+    const tokens: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const email = `alem-do-limite-${i}-${Date.now()}@e2e.test`;
+      const estado = await convidarUsuario(
+        ESTADO_INICIAL_ACAO,
+        formData({ nome: `Convidado ${i}`, email, papel: "BROKER" })
+      );
+      expect(estado.success).toBe(true);
+      const usuario = await prisma.user.findUniqueOrThrow({ where: { email } });
+      usuariosAvulsos.push(usuario.id);
+      tokens.push(tokenDoLink(convitesEnviados[convitesEnviados.length - 1].link));
+    }
+
+    const primeiraAceitacao = await aceitar(tokens[0], "senha-de-teste-123");
+    expect(primeiraAceitacao.success).toBe(true);
+
+    const segundaAceitacao = await aceitar(tokens[1], "senha-de-teste-123");
+    expect(segundaAceitacao.success).toBe(false);
+    expect(segundaAceitacao.message).toMatch(/limite de usuários/);
+
+    const totalAtivos = await prisma.organizationMember.count({
+      where: { organizationId: cenario.organization.id, status: "ACTIVE" },
+    });
+    // 1 (OWNER) + 1 (primeira aceitação) = 2, exatamente o limite —
+    // nunca passou disso.
+    expect(totalAtivos).toBe(2);
+
+    // O convite recusado continua VÁLIDO (token não consumido) — a
+    // pessoa pode tentar de novo se uma vaga abrir.
+    const tokenHash = hashToken(tokens[1]);
+    const inviteAindaValido = await prisma.inviteToken.findFirstOrThrow({
+      where: { tokenHash },
+    });
+    expect(inviteAindaValido.usedAt).toBeNull();
+
+    // Liberar uma vaga (suspender o membro que acabou de ser ativado) e
+    // tentar de novo o MESMO token antes recusado — deve funcionar agora,
+    // provando que a recusa foi só por limite, não um erro permanente.
+    const liberado = await prisma.organizationMember.updateMany({
+      where: { organizationId: cenario.organization.id, status: "ACTIVE", role: { not: "OWNER" } },
+      data: { status: "SUSPENDED" },
+    });
+    expect(liberado.count).toBe(1);
+
+    const terceiraTentativa = await aceitar(tokens[1], "senha-de-teste-123");
+    expect(terceiraTentativa.success).toBe(true);
+  });
+
   test("define a senha, ativa a identidade e ativa o vínculo", async () => {
     const { cenario, usuario, token } = await comConvitePendente();
 
