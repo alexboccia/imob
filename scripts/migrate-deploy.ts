@@ -3,7 +3,18 @@
 // nunca `prisma migrate dev`, nunca `prisma db push`, nunca
 // `prisma migrate reset`, que não têm lugar nenhum neste fluxo.
 //
-//   npx tsx scripts/migrate-deploy.ts
+//   MIGRATE_DEPLOY_MODE=apply npx tsx scripts/migrate-deploy.ts
+//
+// Fase 127-A1 — MIGRATE_DEPLOY_MODE é OBRIGATÓRIO e não tem padrão
+// implícito (ver src/lib/migrate-deploy-decisao.ts para a justificativa
+// completa): o Job `imob2` roda em QUALQUER deploy da DigitalOcean App
+// Platform, inclusive um disparado só por troca de variável de ambiente
+// (ex.: rotação de DATABASE_URL), sem nenhum código novo. Um deploy cujo
+// único propósito é trocar a credencial deve rodar com
+// MIGRATE_DEPLOY_MODE=skip-intentional — caso contrário as migrations
+// pendentes seriam aplicadas em produção como efeito colateral da
+// rotação, antes de existir um backup real verificado dessa mudança de
+// schema. Deploys normais (com código novo) usam MIGRATE_DEPLOY_MODE=apply.
 //
 // QUEM CHAMA ISTO, NO FLUXO NORMAL: o Job de pre-deploy da DigitalOcean
 // App Platform, antes de a versão nova da aplicação começar a servir
@@ -51,6 +62,7 @@
 // do serviço web subir — não dentro do Run Command do serviço web em si
 // (que rodaria de novo a cada restart/scale-out, sem necessidade).
 import { execFileSync } from "node:child_process";
+import { decidirAcaoMigrateDeploy } from "../src/lib/migrate-deploy-decisao";
 
 function main() {
   if (!process.env.DATABASE_URL) {
@@ -58,6 +70,17 @@ function main() {
       "[migrate-deploy] DATABASE_URL ausente no ambiente — recusando continuar."
     );
     process.exitCode = 1;
+    return;
+  }
+
+  const acao = decidirAcaoMigrateDeploy(process.env.MIGRATE_DEPLOY_MODE);
+  if (acao.tipo === "erro") {
+    console.error(`[migrate-deploy] ${acao.motivo}`);
+    process.exitCode = 1;
+    return;
+  }
+  if (acao.tipo === "pular") {
+    console.log(`[migrate-deploy] ${acao.motivo}`);
     return;
   }
 
