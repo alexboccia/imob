@@ -10,6 +10,7 @@ const NAV_LINKS = [
   { href: "/platform/operators", label: "Operators" },
   { href: "/platform/configuracoes", label: "Configurações" },
   { href: "/platform/audit", label: "Audit" },
+  { href: "/platform/storage-cleanup", label: "Limpeza de storage" },
 ];
 
 export default async function PlatformLayout({

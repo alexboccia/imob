@@ -2563,6 +2563,73 @@ model PlatformAuditLog {
   @@map("platform_audit_logs")
 }
 
+// =======================================================================
+// Outbox de limpeza de armazenamento R2 (Fase 120-D)
+// =======================================================================
+// Resolve o achado mais grave das Fases 119/120: excluir uma organização
+// (deletarOrganization, src/app/platform/organizations/[id]/actions.ts)
+// apaga em cascata toda referência de Media/PropertyPresentationMaterial
+// no banco, mas NUNCA chamava o R2 — os arquivos ficavam órfãos pra
+// sempre, e depois da exclusão nem havia mais como descobrir o prefixo
+// certo pra limpar. Esta tabela registra a intenção de limpeza ANTES da
+// organização ser apagada (dentro da mesma operação, nunca depois) —
+// mesmo padrão outbox já adotado implicitamente pelo PlatformAuditLog.
+//
+// `organizationId` é DELIBERADAMENTE solto, sem relation (mesma decisão
+// de PlatformAuditLog.organizationId acima) — a organização referenciada
+// aqui já não existe mais no momento em que a tarefa é processada; uma
+// FK de verdade impediria a tabela de sobreviver à exclusão que ela
+// mesma documenta.
+model PlatformStorageCleanupTask {
+  id             String                           @id @default(cuid())
+  organizationId String // solto, sem relation — sobrevive à exclusão da Organization, de propósito
+  // Slug histórico, só pra leitura humana na lista de tarefas (a
+  // Organization já não existe pra consultar isto depois).
+  organizationSlug String
+  type             PlatformStorageCleanupTaskType @default(ORGANIZATION_DELETED)
+  // Prefixo R2 a varrer/remover — SEMPRE "{organizationId}/", nunca uma
+  // chave específica: a limpeza cobre todas as pastas daquela
+  // organização (imoveis, hero, perfil, usuarios, site, materiais), não
+  // só uma.
+  prefix String
+  status PlatformStorageCleanupTaskStatus @default(PENDENTE)
+
+  // Decisão aprovada (Fase 120, decisão 7): nenhum processamento real
+  // antes de 30 dias da solicitação — proteção contra exclusão
+  // definitiva por engano administrativo, nunca antecipável mesmo pelo
+  // processamento manual.
+  requestedAt DateTime @default(now())
+  eligibleAt  DateTime
+
+  processedAt DateTime?
+  attempts    Int       @default(0)
+  // Mensagem de erro do SDK, truncada — nunca credencial/URL assinada.
+  lastError String?
+
+  // Chave de idempotência: no máximo uma tarefa PENDENTE por organização
+  // excluída — nunca duplica se deletarOrganization for chamado de novo
+  // (não deveria ser possível, mas a unicidade não depende disso).
+  idempotencyKey String @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, eligibleAt])
+  @@index([organizationId])
+  @@map("platform_storage_cleanup_tasks")
+}
+
+enum PlatformStorageCleanupTaskType {
+  ORGANIZATION_DELETED
+}
+
+enum PlatformStorageCleanupTaskStatus {
+  PENDENTE
+  EM_PROCESSAMENTO
+  CONCLUIDA
+  FALHOU
+}
+
 // Token de convite pro primeiro OWNER definir a própria senha — o Super
 // Admin nunca define nem vê a senha permanente do cliente. Ver plano,
 // decisão #6. Deliberadamente FORA de TENANT_SCOPED_MODELS: o lookup no

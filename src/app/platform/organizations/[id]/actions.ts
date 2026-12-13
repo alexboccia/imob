@@ -415,6 +415,29 @@ export async function deletarOrganization(
 
   try {
     await prismaPlatform.$transaction(async (tx) => {
+      // Fase 120-D — captura do prefixo R2 ANTES de qualquer deleteMany
+      // abaixo, na MESMA transação da exclusão: se este create falhar
+      // (ex.: já existe uma tarefa de limpeza pra esta organização —
+      // improvável, mas a unicidade de idempotencyKey nunca depende de
+      // "não deveria acontecer"), a transação inteira é revertida e
+      // NADA é apagado — nunca um fluxo destrutivo que segue em
+      // silêncio sem a tarefa de limpeza correspondente registrada.
+      //
+      // Reaplicado na Fase 120-finalização: esta integração havia sido
+      // temporariamente revertida só na publicação parcial de produção
+      // (a migration não foi publicada) — localmente, a Etapa 120-D
+      // continua completa e precisa desta chamada pra ser testável de
+      // ponta a ponta.
+      await tx.platformStorageCleanupTask.create({
+        data: {
+          organizationId,
+          organizationSlug: organizacao.slug,
+          prefix: `${organizationId}/`,
+          idempotencyKey: `organization-deleted:${organizationId}`,
+          eligibleAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        },
+      });
+
       await tx.payment.deleteMany({ where: { invoice: { organizationId } } });
       await tx.invoice.deleteMany({ where: { organizationId } });
       await tx.subscription.deleteMany({ where: { organizationId } });
