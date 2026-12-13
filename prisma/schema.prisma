@@ -2002,6 +2002,22 @@ model Organization {
   propertyInterestParticipantPayments PropertyInterestParticipantPayment[]
   leadCaptures                        LeadCapture[]
 
+  // Fase 126 (preparação da Imobiliária Demo, Fase 121/124 — nunca
+  // criada automaticamente) — marca uma organização como tenant de
+  // demonstração: dados sintéticos, nunca uma imobiliária real. Nasce
+  // `false` para toda linha existente (nenhuma organização real se
+  // torna demo por backfill). Dois efeitos deliberados, nenhum
+  // automático além destes:
+  //   1. src/lib/email.ts (enviarEmailContato) recusa enviar e-mail
+  //      real para qualquer organização com isDemo=true — nunca um
+  //      contato fictício recebe e-mail de verdade.
+  //   2. A listagem de /platform/organizations oculta organizações
+  //      demo por padrão (toggle "mostrar demos").
+  // Isolamento multi-tenant não muda: uma organização demo é isolada
+  // pela MESMA guarda de tenant-scoping de qualquer outra (nunca um
+  // mecanismo especial).
+  isDemo Boolean @default(false)
+
   @@map("organizations")
 }
 
