@@ -130,12 +130,15 @@ async function main() {
 
   const organization = await prisma.organization.upsert({
     where: { slug: SLUG_DEMO },
-    update: {},
+    // Fase 126 — garante isDemo=true mesmo se a organização já existia
+    // de uma execução anterior a este campo (update, não só create).
+    update: { isDemo: true },
     create: {
       slug: SLUG_DEMO,
       name: "Imobiliária Horizonte — Demonstração",
       planId: plano.id,
       timezone: "America/Sao_Paulo",
+      isDemo: true,
     },
   });
 

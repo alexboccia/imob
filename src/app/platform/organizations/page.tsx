@@ -30,7 +30,7 @@ export default async function PlatformOrganizationsPage({
 
   const { page, pageSize, skip, take } = interpretarPaginacao(params);
   const busca = normalizarBusca(params.search);
-  const filtros = interpretarFiltros(params.filters, ["status", "planId"] as const);
+  const filtros = interpretarFiltros(params.filters, ["status", "planId", "demo"] as const);
 
   // Organization não é tenant-scoped — consulta direto via `prisma`, sem
   // bypass, sem withOrganization(). A paginação acontece toda no
@@ -47,6 +47,12 @@ export default async function PlatformOrganizationsPage({
     ...(filtros.status === "active" ? { active: true } : {}),
     ...(filtros.status === "suspended" ? { active: false } : {}),
     ...(filtros.planId ? { planId: filtros.planId } : {}),
+    // Fase 126 (preparação da Imobiliária Demo) — organizações de
+    // demonstração ficam OCULTAS por padrão (comportamento sem o
+    // filtro), nunca misturadas com organizações reais sem que alguém
+    // peça explicitamente para ver. "mostrar" é a única forma de
+    // revelá-las — nenhum outro valor do filtro afeta isto.
+    ...(filtros.demo === "mostrar" ? {} : { isDemo: false }),
   };
 
   const [organizations, totalCount, planos] = await Promise.all([
@@ -106,6 +112,11 @@ export default async function PlatformOrganizationsPage({
           chave="planId"
           label="Plano"
           opcoes={planos.map((p) => ({ value: p.id, label: p.name }))}
+        />
+        <FiltroDropdown
+          chave="demo"
+          label="Demonstração"
+          opcoes={[{ value: "mostrar", label: "Mostrar organizações demo" }]}
         />
       </div>
 
