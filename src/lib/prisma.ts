@@ -47,6 +47,24 @@ const TENANT_SCOPED_MODELS = new Set([
   // próprio (como Media) e entra na guarda pelo mesmo motivo: toda
   // leitura e escrita deve declarar o tenant.
   "NearbyPlace",
+  // Fase 122-A (AUD-121-001) — estes 6 models têm organizationId próprio
+  // e são dados de tenant comuns (empreendimentos, eventos de analytics,
+  // ofertas/participantes/pagamentos de negociação, materiais de
+  // apresentação), mas tinham ficado fora da guarda por omissão, não por
+  // decisão: todo call site real auditado já passava organizationId
+  // explicitamente, então entrar na lista não muda nenhum comportamento
+  // hoje — só adiciona a mesma rede de segurança fail-closed que os
+  // demais 24 models já têm. Os models exclusivos de plataforma
+  // (PlatformOperator, PlatformAuditLog, PlatformSettings,
+  // PlatformStorageCleanupTask) permanecem DE FORA desta lista por
+  // desenho — são cross-tenant por natureza, acessados via
+  // prismaPlatform (que deriva do client SEM esta extensão).
+  "Development",
+  "PropertyAnalyticsEvent",
+  "PropertyInterestOffer",
+  "PropertyInterestParticipant",
+  "PropertyInterestParticipantPayment",
+  "PropertyPresentationMaterial",
 ]);
 
 const WHERE_OPERATIONS = new Set([

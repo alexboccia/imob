@@ -95,7 +95,7 @@ describe("registrarProposta", () => {
     expect(estado.success).toBe(true);
 
     const proposta = await prisma.propertyInterestOffer.findFirstOrThrow({
-      where: { propertyInterestId: interesse.id },
+      where: { propertyInterestId: interesse.id, organizationId: cenario.organization.id },
     });
     expect(Number(proposta.amount)).toBe(480000);
     // QUEM PROPÔS: o cliente.
@@ -165,7 +165,9 @@ describe("registrarProposta", () => {
       })
     ).toBe(0);
     expect(
-      await prisma.propertyInterestOffer.count({ where: { propertyInterestId: interesse.id } })
+      await prisma.propertyInterestOffer.count({
+        where: { propertyInterestId: interesse.id, organizationId: cenario.organization.id },
+      })
     ).toBe(2);
   });
 
@@ -179,7 +181,7 @@ describe("registrarProposta", () => {
     await registrarProposta(interesse.id, ESTADO_INICIAL_ACAO, formulario("CLIENT", "500000"));
 
     const propostas = await prisma.propertyInterestOffer.findMany({
-      where: { propertyInterestId: interesse.id },
+      where: { propertyInterestId: interesse.id, organizationId: cenario.organization.id },
       orderBy: { offeredAt: "asc" },
       select: { amount: true, side: true },
     });
@@ -202,7 +204,7 @@ describe("registrarProposta", () => {
     );
     expect(estado.success).toBe(true);
     const proposta = await prisma.propertyInterestOffer.findFirstOrThrow({
-      where: { propertyInterestId: interesse.id },
+      where: { propertyInterestId: interesse.id, organizationId: cenario.organization.id },
     });
     expect(Number(proposta.amount)).toBe(2300);
   });
@@ -226,7 +228,9 @@ describe("registrarProposta", () => {
     expect(estado.success).toBe(false);
     expect(estado.fieldErrors?.valor).toBeTruthy();
     expect(
-      await prisma.propertyInterestOffer.count({ where: { propertyInterestId: interesse.id } })
+      await prisma.propertyInterestOffer.count({
+        where: { propertyInterestId: interesse.id, organizationId: cenario.organization.id },
+      })
     ).toBe(0);
   });
 
@@ -258,7 +262,9 @@ describe("registrarProposta", () => {
       );
       expect(estado.success).toBe(false);
       expect(
-        await prisma.propertyInterestOffer.count({ where: { propertyInterestId: interesse.id } })
+        await prisma.propertyInterestOffer.count({
+          where: { propertyInterestId: interesse.id, organizationId: cenario.organization.id },
+        })
       ).toBe(0);
     }
   );
@@ -287,7 +293,9 @@ describe("registrarProposta", () => {
     );
     expect(estado.success).toBe(false);
     expect(
-      await prisma.propertyInterestOffer.count({ where: { propertyInterestId: alheia.id } })
+      await prisma.propertyInterestOffer.count({
+        where: { propertyInterestId: alheia.id, organizationId: alheio.organization.id },
+      })
     ).toBe(0);
   });
 
@@ -319,7 +327,9 @@ describe("registrarProposta", () => {
     );
     expect(estado.success).toBe(false);
     expect(
-      await prisma.propertyInterestOffer.count({ where: { propertyInterestId: alheia.id } })
+      await prisma.propertyInterestOffer.count({
+        where: { propertyInterestId: alheia.id, organizationId: cenario.organization.id },
+      })
     ).toBe(0);
   });
 
@@ -337,7 +347,7 @@ describe("registrarProposta", () => {
     // O fato comercial é preservado; o ator inválido vira null.
     expect(estado.success).toBe(true);
     const proposta = await prisma.propertyInterestOffer.findFirstOrThrow({
-      where: { propertyInterestId: interesse.id },
+      where: { propertyInterestId: interesse.id, organizationId: meu.organization.id },
     });
     expect(proposta.createdByMemberId).toBeNull();
   });
@@ -353,7 +363,9 @@ describe("registrarProposta", () => {
     ]);
 
     expect(
-      await prisma.propertyInterestOffer.count({ where: { propertyInterestId: interesse.id } })
+      await prisma.propertyInterestOffer.count({
+        where: { propertyInterestId: interesse.id, organizationId: cenario.organization.id },
+      })
     ).toBe(2);
   });
 
