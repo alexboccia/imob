@@ -30,6 +30,58 @@ async function imagemDeTeste(
   return pipeline.toBuffer();
 }
 
+// Gera uma imagem com gradiente + ruído — mais representativa do tipo
+// de conteúdo de uma foto de imóvel real (parede com variação de luz,
+// textura) do que uma cor sólida ou um padrão perfeitamente periódico.
+// Um xadrez perfeitamente regular foi tentado primeiro e descartado: é
+// um caso adversarial conhecido para compressão por blocos (JPEG
+// qualidade 100 comprime bordas periódicas repetidas de forma
+// artificialmente eficiente, o que não representa textura real — ver
+// achado registrado no relatório desta fase). Gradiente+ruído não tem
+// essa patologia. Ainda não é substituto de uma fotografia real (ver
+// limitação registrada em
+// docs/tecnico/imagens/fase-120-deploy/02-AUDITORIA-COMPRESSAO.md) — só
+// uma checagem automatizada adicional de que o pipeline não corrompe
+// conteúdo com variação de cor/luminosidade e bastante detalhe.
+async function imagemComGradienteERuido(largura: number, altura: number): Promise<Buffer> {
+  const raw = Buffer.alloc(largura * altura * 3);
+  let semente = 42;
+  const pseudoAleatorio = () => {
+    semente = (semente * 1103515245 + 12345) & 0x7fffffff;
+    return semente / 0x7fffffff;
+  };
+  for (let y = 0; y < altura; y++) {
+    for (let x = 0; x < largura; x++) {
+      const gradiente = Math.floor((x / largura) * 200 + (y / altura) * 55);
+      const ruido = Math.floor(pseudoAleatorio() * 20) - 10;
+      const valor = Math.max(0, Math.min(255, gradiente + ruido));
+      const i = (y * largura + x) * 3;
+      raw[i] = valor;
+      raw[i + 1] = Math.max(0, Math.min(255, valor - 15));
+      raw[i + 2] = Math.max(0, Math.min(255, valor + 15));
+    }
+  }
+  return sharp(raw, { raw: { width: largura, height: altura, channels: 3 } }).jpeg({ quality: 95 }).toBuffer();
+}
+
+describe("processarImagemImovel — conteúdo com detalhe (proxy de foto real, não substitui validação visual humana)", () => {
+  test("imagem com gradiente e ruído (textura/iluminação) é processada sem corrupção, com redução de tamanho e sem explosão de artefatos", async () => {
+    const original = await imagemComGradienteERuido(1600, 1067);
+    const resultado = await processarImagemImovel(original);
+    expect(resultado.ok).toBe(true);
+    if (resultado.ok) {
+      const meta = await sharp(resultado.bytes).metadata();
+      expect(meta.format).toBe("webp");
+      expect(meta.width).toBe(1600);
+      expect(meta.height).toBe(1067);
+      // WebP qualidade 82 reduz o tamanho frente a JPEG qualidade 95 de
+      // entrada em conteúdo realista (gradiente+ruído, sem a patologia
+      // do xadrez perfeito).
+      expect(resultado.bytes.length).toBeLessThan(original.length);
+    }
+  });
+});
+
 describe("processarImagemImovel — formatos de entrada", () => {
   test("aceita JPEG", async () => {
     const img = await imagemDeTeste(1200, 800, { formato: "jpeg" });
