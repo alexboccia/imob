@@ -584,7 +584,7 @@ export function GaleriaFotos({
           )}
 
           <div
-            className="relative w-full max-w-6xl h-[75vh] sm:h-[80vh] rounded-2xl overflow-hidden shadow-2xl bg-black"
+            className="relative flex w-full max-w-6xl items-center justify-center"
             onClick={(e) => e.stopPropagation()}
           >
             <Swiper
@@ -596,20 +596,20 @@ export function GaleriaFotos({
                 setIndice(swiper.activeIndex);
                 setZoom(1);
               }}
-              className="w-full h-full"
+              autoHeight
+              className="w-full"
             >
               {fotos.map((foto, i) => (
-                <SwiperSlide key={foto.id}>
+                <SwiperSlide key={foto.id} className="flex items-center justify-center">
                   <div
-                    className="relative w-full h-full transition-transform duration-200"
+                    className="relative flex items-center justify-center transition-transform duration-200"
                     style={{ transform: `scale(${zoom})` }}
                   >
-                    <Image
+                    {/* eslint-disable-next-line @next/next/no-img-element -- precisa do tamanho intrínseco da foto (sem aspect ratio conhecido antes do load); fill+object-contain numa caixa de altura fixa gerava barras pretas em fotos horizontais */}
+                    <img
                       src={foto.url}
                       alt={altFoto(i)}
-                      fill
-                      className="object-contain"
-                      sizes="100vw"
+                      className="block max-h-[75vh] max-w-full w-auto h-auto rounded-2xl shadow-2xl sm:max-h-[80vh]"
                     />
                   </div>
                   {foto.caption && (
@@ -621,14 +621,14 @@ export function GaleriaFotos({
                 </SwiperSlide>
               ))}
             </Swiper>
+          </div>
 
-            <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
-<BotaoCompartilhar
+          <div className="absolute top-4 right-16 sm:top-6 sm:right-20 z-20 flex items-center gap-2">
+            <BotaoCompartilhar
               titulo={titulo}
               url={urlCompartilhamento}
               className="flex size-9 items-center justify-center rounded-full bg-white/90 text-gray-900 shadow hover:bg-white"
             />
-            </div>
           </div>
 
           <div
