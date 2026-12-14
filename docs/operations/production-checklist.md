@@ -60,6 +60,21 @@ provedor, novo secret, nova dependência externa).
       `NEXT_PUBLIC_SENTRY_ENVIRONMENT=production` — ver item acima).
 - [ ] Rotação de secret documentada e testada ao menos uma vez —
       ver `secrets-rotation.md`.
+- [ ] `npm audit --omit=dev` revisado periodicamente — distinguir
+      vulnerabilidade em dependência de produção (ação necessária) de
+      vulnerabilidade só em ferramenta de build/dev (`shadcn` CLI e
+      suas próprias dependências aninhadas, ex. `zod` 3.x pinado por
+      ela — baixa prioridade, não afeta o bundle servido). `npm audit
+      fix` pode falhar com `Cannot read properties of null (reading
+      'edgesOut')` — bug conhecido do resolvedor de árvore do npm 11
+      com este projeto (interação com `vitest`/`rolldown`); quando
+      acontecer, atualizar o pacote vulnerável manualmente
+      (`npm install pacote@versão-corrigida`) em vez de insistir no
+      `audit fix`. Depois de atualizar `sharp` por vulnerabilidade,
+      conferir se a versão nova não mudou o formato de exportação de
+      tipos (aconteceu na 0.34→0.35: `sharp.Metadata`/`sharp.Sharp`
+      viraram named exports `Metadata`/`Sharp`) — `tsc` local pega isso
+      antes do push.
 
 ## Observabilidade
 

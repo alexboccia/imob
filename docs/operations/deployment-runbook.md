@@ -359,6 +359,23 @@ vice-versa) coexistem:
    documentados no README, seção Observabilidade.
 4. Smoke test manual: login, criar/editar um imóvel, ver o site público.
 
+### 5.1. Confirmar propagação de uma mudança sem endpoint próprio (CSS, componente client-side)
+
+`/api/health` e o SHA do deploy não ajudam quando a mudança está só no
+bundle JS do cliente (ex.: ajuste visual num componente React, sem
+rota/API nova). Técnica usada e validada nesta sessão: buscar a página
+afetada, extrair as URLs `/_next/static/chunks/*.js` referenciadas no
+HTML, baixar, `grep -l` por uma string única do componente (ex. um
+atributo `data-*` ou nome de função só dele) para achar o chunk certo,
+e então `grep` nesse chunk por um marcador do código antigo vs. do
+novo. **Refazer a lista de chunks a cada tentativa** — o hash do nome
+muda a cada build, então reusar a lista da tentativa anterior sempre
+mostra o código antigo, mesmo depois do deploy propagar de verdade.
+Para uma mudança só em arquivo de documentação ou código
+server-only sem efeito em nenhuma resposta HTTP, essa técnica não serve
+— não existe verificação própria sem acesso ao painel da DO; checar a
+aba Activity diretamente.
+
 ## 6. Se algo der errado após o deploy
 
 Ver `rollback-runbook.md` — decisão entre forward fix e rollback depende
@@ -384,13 +401,58 @@ se houve migration destrutiva desde a última versão boa conhecida.
   atualizada na mesma janela — trocar a senha sem atualizar a
   configuração derruba a produção.
 
-## 8. Checklist rápido de execução
+## 9. Build passa local mas falha na DO — causa raiz mais comum
+
+Aconteceu duas vezes na mesma sessão (dezembro/2026, auditoria
+pré-produção): um commit referenciava um campo do Prisma
+(`Organization.isDemo`) e, separadamente, um módulo
+(`src/lib/migrate-deploy-decisao.ts`) que só existiam na **árvore de
+trabalho local**, nunca commitados. Local, tudo passava — `tsc`, lint,
+`next build`, suíte inteira — porque o Prisma Client e os módulos já
+estavam presentes em disco a partir do estado não commitado. Na DO, o
+build parte de um checkout limpo do Git: `prisma generate` roda contra
+o `schema.prisma` **commitado**, sem o campo; o import do módulo não
+commitado falha. O sintoma na DO é só "Build Error: Non-Zero Exit" —
+a causa real fica no log de build (`src/lib/X.ts(linha): error TSxxxx:
+...`), não no resumo da tela de Activity.
+
+**Por que isso escapa de qualquer checagem rodada direto no diretório
+do projeto**: `tsc`/`next build`/testes locais sempre veem a árvore de
+trabalho inteira (commitado + não commitado misturado), nunca só o que
+foi de fato enviado ao Git. Rodar essas checagens de novo, no mesmo
+diretório, depois de um commit parcial (`git add` de só alguns
+arquivos) não pega esse tipo de erro — elas continuam vendo os arquivos
+não commitados também.
+
+**Verificação que de fato pega isso, antes do push** — reproduz
+exatamente o que a DO vai fazer, partindo só do que está em `HEAD`:
+
+```bash
+rm -rf /tmp/clean-check && mkdir -p /tmp/clean-check
+git archive HEAD | tar -x -C /tmp/clean-check
+cd /tmp/clean-check
+npm ci
+NEXT_PUBLIC_INSTITUTIONAL_URL="https://syntaks.com.br" npm run build
+```
+
+Rodar isso **sempre que um commit tiver sido montado a partir de uma
+árvore de trabalho com mudanças parciais** (`git add` seletivo, `git
+apply --cached`, ou qualquer commit feito sem que o `git status` logo
+antes já estivesse 100% limpo) — não precisa pra todo commit trivial,
+mas é o único jeito confiável de pegar esse erro antes do push, em vez
+de descobrir no log de build da DO depois do deploy falhar.
+
+## 10. Checklist rápido de execução
 
 - [ ] Todas as env vars da seção 2 confirmadas presentes (primeira vez
       ou após mudança de infraestrutura).
 - [ ] `migration.sql` de qualquer migration nova revisado antes do merge
       (procurando `DROP`/`RENAME`/`ALTER ... TYPE` — CI anota
       automaticamente, mas não bloqueia, ver seção 3.3).
+- [ ] Se o commit foi montado a partir de staging parcial (`git add`
+      seletivo/`git apply --cached`): build limpo a partir de `git
+      archive HEAD` rodado ANTES do push (seção 9) — pega dependência
+      em arquivo/schema não commitado, que `tsc`/`build` local não vê.
 - [ ] Deployment da DO concluído com sucesso, incluindo o Job de
       pre-deploy `imob2` (é ele que aplica a migration — seção 3.2).
 - [ ] `prisma migrate status` limpo após o deploy — como **verificação**;
