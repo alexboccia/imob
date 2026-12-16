@@ -107,9 +107,18 @@ export async function requirePlatformOperator(): Promise<{
 
   const operador = await prisma.platformOperator.findUnique({
     where: { id: session.user.platformOperatorId },
-    select: { id: true, role: true, active: true },
+    select: { id: true, role: true, active: true, passwordChangedAt: true },
   });
   if (!operador || !operador.active) redirect("/platform/login");
+
+  // Mesma comparação de requireOrganizationId() (@/lib/tenant.ts): sessão
+  // emitida ANTES da última troca de senha não vale mais. null em
+  // passwordChangedAt = nunca trocou, nenhuma sessão em curso é
+  // derrubada. Comparação em segundos porque `iat` do JWT é em segundos.
+  if (operador.passwordChangedAt && session.user.emitidaEm !== undefined) {
+    const trocadaEm = Math.floor(operador.passwordChangedAt.getTime() / 1000);
+    if (session.user.emitidaEm < trocadaEm) redirect("/platform/login");
+  }
 
   return { id: operador.id, role: operador.role };
 }

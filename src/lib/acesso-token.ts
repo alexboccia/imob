@@ -70,6 +70,10 @@ export function linkRedefinicao(token: string): string {
   return getSiteUrl(`/app/redefinir-senha/${token}`);
 }
 
+export function linkRedefinicaoPlataforma(token: string): string {
+  return getSiteUrl(`/platform/redefinir-senha/${token}`);
+}
+
 export function linkCadastro(token: string): string {
   return getSiteUrl(`/cadastro/${token}`);
 }
@@ -111,6 +115,22 @@ export async function verificarTokenReset(token: string): Promise<ResultadoReset
   return { valido: true, tokenId: registro.id, userId: registro.userId };
 }
 
+export type ResultadoResetPlataforma =
+  | { valido: true; tokenId: string; platformOperatorId: string }
+  | { valido: false };
+
+export async function verificarTokenResetPlataforma(
+  token: string
+): Promise<ResultadoResetPlataforma> {
+  const registro = await prisma.platformPasswordResetToken.findUnique({
+    where: { tokenHash: hashToken(token) },
+  });
+  if (!registro || registro.usedAt || registro.expiresAt < new Date()) {
+    return { valido: false };
+  }
+  return { valido: true, tokenId: registro.id, platformOperatorId: registro.platformOperatorId };
+}
+
 // CONSUMO ATÔMICO — o coração da garantia de uso único.
 //
 // A versão anterior (consumirConvite) fazia `update` por id, sem guarda:
@@ -123,7 +143,7 @@ export async function verificarTokenReset(token: string): Promise<ResultadoReset
 // e "efetivar" sejam a mesma operação indivisível.
 type ClientePrisma = Pick<
   typeof prisma,
-  "inviteToken" | "passwordResetToken" | "signupToken"
+  "inviteToken" | "passwordResetToken" | "signupToken" | "platformPasswordResetToken"
 >;
 
 export async function consumirConvite(tx: ClientePrisma, tokenId: string): Promise<boolean> {
@@ -136,6 +156,17 @@ export async function consumirConvite(tx: ClientePrisma, tokenId: string): Promi
 
 export async function consumirTokenReset(tx: ClientePrisma, tokenId: string): Promise<boolean> {
   const { count } = await tx.passwordResetToken.updateMany({
+    where: { id: tokenId, usedAt: null },
+    data: { usedAt: new Date() },
+  });
+  return count === 1;
+}
+
+export async function consumirTokenResetPlataforma(
+  tx: ClientePrisma,
+  tokenId: string
+): Promise<boolean> {
+  const { count } = await tx.platformPasswordResetToken.updateMany({
     where: { id: tokenId, usedAt: null },
     data: { usedAt: new Date() },
   });

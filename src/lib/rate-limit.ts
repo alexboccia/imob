@@ -68,6 +68,12 @@ export const LIMITES = {
   leadInstitucionalPorEmail: { limite: 3, janelaSegundos: 60 * 60 },
   recuperacaoPorIp: { limite: 10, janelaSegundos: 60 * 60 },
   recuperacaoPorEmail: { limite: 5, janelaSegundos: 60 * 60 },
+  // Recuperação de senha de PlatformOperator — mais apertado que a de
+  // User pelo mesmo motivo do login de /platform (ver
+  // platform-login/TENTATIVAS_PERMITIDAS): blast radius de uma conta de
+  // plataforma é todos os tenants, não um só.
+  recuperacaoPlataformaPorIp: { limite: 5, janelaSegundos: 60 * 60 },
+  recuperacaoPlataformaPorEmail: { limite: 3, janelaSegundos: 60 * 60 },
   analyticsPorIp: { limite: 300, janelaSegundos: 10 * 60 },
   analyticsPorOrganizacao: { limite: 5000, janelaSegundos: 10 * 60 },
 } as const;
@@ -253,6 +259,35 @@ export async function verificarLimiteRecuperacaoSenha(
   if (params.emailNormalizado) {
     checagens.push({
       chave: `rl:reset:email:${hashCurto(params.emailNormalizado)}`,
+      limite: limiteEmail,
+      janelaSegundos: janelaEmail,
+      motivo: "email",
+    });
+  }
+  return aplicarChecagens(store, checagens);
+}
+
+// Prefixo PRÓPRIO ("platform-reset", nunca "reset"), mesmo motivo do
+// login: uma conta de PlatformOperator comprometida não compartilha
+// balde de tentativas com a recuperação de um User comum.
+export async function verificarLimiteRecuperacaoSenhaPlataforma(
+  store: KvStore,
+  params: { ip: string; emailNormalizado: string | null }
+): Promise<ResultadoLimite> {
+  const { limite: limiteIp, janelaSegundos: janelaIp } = LIMITES.recuperacaoPlataformaPorIp;
+  const { limite: limiteEmail, janelaSegundos: janelaEmail } = LIMITES.recuperacaoPlataformaPorEmail;
+
+  const checagens: ChecagemLimite[] = [
+    {
+      chave: `rl:platform-reset:ip:${params.ip}`,
+      limite: limiteIp,
+      janelaSegundos: janelaIp,
+      motivo: "ip",
+    },
+  ];
+  if (params.emailNormalizado) {
+    checagens.push({
+      chave: `rl:platform-reset:email:${hashCurto(params.emailNormalizado)}`,
       limite: limiteEmail,
       janelaSegundos: janelaEmail,
       motivo: "email",

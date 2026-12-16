@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { loginPlatformAction } from "./actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
@@ -65,6 +66,12 @@ export default function PlatformLoginPage() {
               {pendente ? "Entrando..." : "Entrar"}
             </Button>
           </form>
+          <Link
+            href="/platform/recuperar-senha"
+            className="mt-4 block text-center text-sm text-slate-400 underline-offset-4 hover:underline"
+          >
+            Esqueceu a senha?
+          </Link>
         </CardContent>
       </Card>
     </div>

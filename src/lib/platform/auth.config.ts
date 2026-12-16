@@ -62,6 +62,11 @@ export const platformAuthConfig = {
       session.user.id = token.sub as string;
       session.user.platformOperatorId = token.platformOperatorId as string | undefined;
       session.user.platformRole = token.platformRole as string | undefined;
+      // Mesmo campo e mesmo propósito do auth.config.ts de /app: `iat`
+      // do JWT, pra requirePlatformOperator comparar com
+      // PlatformOperator.passwordChangedAt e derrubar sessão emitida
+      // antes da troca.
+      session.user.emitidaEm = typeof token.iat === "number" ? token.iat : undefined;
       return session;
     },
   },

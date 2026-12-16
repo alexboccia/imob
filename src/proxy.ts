@@ -50,8 +50,15 @@ const appMiddleware = authApp((req) => {
 const platformMiddleware = authPlatform((req) => {
   const isLoggedIn = !!req.auth;
   const isLoginPage = req.nextUrl.pathname === "/platform/login";
+  // Mesma allowlist de "páginas públicas do ciclo de acesso" do
+  // appMiddleware acima, pelo mesmo motivo: são as telas de quem AINDA
+  // NÃO consegue entrar.
+  const caminho = req.nextUrl.pathname;
+  const isPublicaDeAcesso =
+    caminho === "/platform/recuperar-senha" ||
+    caminho.startsWith("/platform/redefinir-senha/");
 
-  if (!isLoggedIn && !isLoginPage) {
+  if (!isLoggedIn && !isLoginPage && !isPublicaDeAcesso) {
     const loginUrl = new URL("/platform/login", req.nextUrl.origin);
     return NextResponse.redirect(loginUrl);
   }
