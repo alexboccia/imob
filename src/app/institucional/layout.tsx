@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { hostnameInstitucional, normalizarHostname } from "@/lib/platform/hostname";
+import { GerenciadorCookies } from "@/components/institucional/GerenciadorCookies";
 
 // =======================================================================
 // Site institucional do SaaS — home comercial do produto Syntaks Imóveis
@@ -82,6 +83,10 @@ export default function InstitucionalLayout({ children }: { children: React.Reac
       }
     >
       {children}
+      {/* Fora de /app e /platform de propósito — ver comentário em
+          GerenciadorCookies.tsx. Banner/modal de cookies são só do site
+          institucional. */}
+      <GerenciadorCookies />
     </div>
   );
 }

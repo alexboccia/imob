@@ -27,6 +27,13 @@ describe("decidirRotaInstitucional", () => {
     });
   });
 
+  test("/politica-de-cookies reescreve para /institucional/politica-de-cookies", () => {
+    expect(decidirRotaInstitucional("/politica-de-cookies")).toEqual({
+      tipo: "rewrite",
+      destino: "/institucional/politica-de-cookies",
+    });
+  });
+
   test("qualquer outro caminho não é encontrado (lista fechada)", () => {
     expect(decidirRotaInstitucional("/imoveis")).toEqual({ tipo: "nao_encontrado" });
     expect(decidirRotaInstitucional("/corretores/abc")).toEqual({ tipo: "nao_encontrado" });

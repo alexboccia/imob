@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
+import { PreferenciasCookiesTrigger } from "@/components/institucional/PreferenciasCookiesTrigger";
 
 const LOGO_SYNTAKS = "/brand/syntaks-logo.png";
 
@@ -17,7 +18,8 @@ export function Footer() {
           {/* eslint-disable-next-line @next/next/no-img-element -- logo estático de public/, fora do pipeline de otimização de imagem do next/image */}
           <img src={LOGO_SYNTAKS} alt="syntaks" height={24} className="h-6 w-auto" />
           <p className="text-sm text-slate-500">
-            Software de gestão imobiliária. Empresa de engenharia de software e produtos SaaS.
+            Tecnologia que simplifica a gestão, conecta pessoas e transforma negócios.
+            Desenvolvemos soluções inteligentes para empresas que desejam crescer.
           </p>
         </div>
         <div className="flex flex-wrap gap-14 text-sm">
@@ -44,6 +46,8 @@ export function Footer() {
             <p className="font-bold">Legal</p>
             <Link href="/politica-de-privacidade" className="block text-slate-600 hover:text-[var(--syntaks-blue)]">Política de Privacidade</Link>
             <Link href="/termos-de-uso" className="block text-slate-600 hover:text-[var(--syntaks-blue)]">Termos de Uso</Link>
+            <Link href="/politica-de-cookies" className="block text-slate-600 hover:text-[var(--syntaks-blue)]">Política de Cookies</Link>
+            <PreferenciasCookiesTrigger />
           </div>
         </div>
       </div>

@@ -13,6 +13,7 @@ const CAMINHOS_INSTITUCIONAIS = new Set<string>([
   "/planos",
   "/politica-de-privacidade",
   "/termos-de-uso",
+  "/politica-de-cookies",
 ]);
 
 export type DecisaoRotaInstitucional = { tipo: "rewrite"; destino: string } | { tipo: "nao_encontrado" };
