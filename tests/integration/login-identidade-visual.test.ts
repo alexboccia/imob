@@ -5,6 +5,29 @@ vi.mock("next/headers", () => ({
   headers: vi.fn(async () => new Headers(hostAtual.valor ? { host: hostAtual.valor } : {})),
 }));
 
+// buscarBranding usa unstable_cache (next/cache), que exige o contexto de
+// request do Next em runtime — indisponível rodando direto sob Vitest
+// ("Invariant: incrementalCache missing"). Mesmo mock de favicon-icon.test.ts:
+// mesma leitura, sem o wrapper de cache.
+vi.mock("@/lib/branding", async () => {
+  const { prisma: prismaMock } = await import("@/lib/prisma");
+  const { parseTokensTemaSeguro } = await import("@/lib/branding/tokens-tema-schema");
+  return {
+    buscarBranding: async (organizationId: string) => {
+      const branding = await prismaMock.organizationBranding.findUnique({
+        where: { organizationId },
+      });
+      return {
+        themeId: branding?.themeId ?? null,
+        faviconUrl: branding?.faviconUrl ?? null,
+        displayName: branding?.displayName ?? null,
+        footerAppearance: branding?.footerAppearance ?? null,
+        customTheme: parseTokensTemaSeguro(branding?.customTheme),
+      };
+    },
+  };
+});
+
 // PUBLIC_ORG_SLUG é lido uma vez, em módulo, por @/lib/site-url — mockado
 // aqui pra um slug só deste arquivo de teste, nunca o "e2e-org-a" real
 // (process.env.PUBLIC_ORG_SLUG em .env.test), que é fixture persistente
@@ -19,13 +42,17 @@ import { prisma } from "@/lib/prisma";
 import { criarCenario } from "@/test/fixtures";
 import { siteConfig } from "@/lib/site-config";
 import { resolverIdentidadeVisual } from "@/lib/identidade-visual-login";
+import { resolverTemaEfetivo } from "@/lib/branding/temas";
+
+const TEMA_PADRAO = resolverTemaEfetivo(null, null);
 
 // =======================================================================
-// Logo na tela de /app/login — "a organização desta página" só existe em
-// dois casos (ver comentário em page.tsx, mesmo precedente do site
-// público): domínio CUSTOM confirmado de uma organização específica, ou
-// domínio RESERVADO (resolve pra PUBLIC_ORG_SLUG). Host institucional ou
-// desconhecido ficam com a marca genérica.
+// Logo e tema (cor) na tela de /app/login — "a organização desta página"
+// só existe em dois casos (ver comentário em identidade-visual-login.ts,
+// mesmo precedente do site público): domínio CUSTOM confirmado de uma
+// organização específica, ou domínio RESERVADO (resolve pra
+// PUBLIC_ORG_SLUG). Host institucional ou desconhecido ficam com a
+// marca e o tema genéricos.
 // =======================================================================
 
 type Cenario = Awaited<ReturnType<typeof criarCenario>>;
@@ -42,7 +69,7 @@ async function novoCenario(): Promise<Cenario> {
   return cenario;
 }
 
-test("domínio CUSTOM e ATIVO: mostra nome e logo da organização dona dele", async () => {
+test("domínio CUSTOM e ATIVO: mostra nome, logo e tema padrão (sem branding configurado)", async () => {
   const cenario = await novoCenario();
   await prisma.organizationDomain.create({
     data: {
@@ -71,7 +98,30 @@ test("domínio CUSTOM e ATIVO: mostra nome e logo da organização dona dele", a
     nome: org.name,
     logo: "https://cdn.example.test/logo.png",
     logoAltura: 56,
+    tema: TEMA_PADRAO,
   });
+});
+
+test("domínio CUSTOM com tema configurado: resolve a cor da organização, não a padrão", async () => {
+  const cenario = await novoCenario();
+  await prisma.organizationDomain.create({
+    data: {
+      organizationId: cenario.organization.id,
+      hostname: "www.imobiliaria-tema-teste.test",
+      type: "CUSTOM",
+      status: "ACTIVE",
+      verificationToken: "token-tema-teste",
+    },
+  });
+  await prisma.organizationBranding.create({
+    data: { organizationId: cenario.organization.id, themeId: "gold" },
+  });
+
+  hostAtual.valor = "www.imobiliaria-tema-teste.test";
+  const resultado = await resolverIdentidadeVisual();
+
+  expect(resultado.tema).toEqual(resolverTemaEfetivo("gold", null));
+  expect(resultado.tema).not.toEqual(TEMA_PADRAO);
 });
 
 test("domínio CUSTOM confirmado mas sem logo configurado: nome da org, logo null", async () => {
@@ -92,10 +142,10 @@ test("domínio CUSTOM confirmado mas sem logo configurado: nome da org, logo nul
     where: { id: cenario.organization.id },
   });
 
-  expect(resultado).toEqual({ nome: org.name, logo: null, logoAltura: null });
+  expect(resultado).toEqual({ nome: org.name, logo: null, logoAltura: null, tema: TEMA_PADRAO });
 });
 
-test("domínio PENDING (ainda não confirmado) não revela logo de ninguém", async () => {
+test("domínio PENDING (ainda não confirmado) não revela logo nem tema de ninguém", async () => {
   const cenario = await novoCenario();
   await prisma.organizationDomain.create({
     data: {
@@ -109,14 +159,17 @@ test("domínio PENDING (ainda não confirmado) não revela logo de ninguém", as
   await prisma.organizationSettings.create({
     data: { organizationId: cenario.organization.id, logoUrl: "https://cdn.example.test/logo.png" },
   });
+  await prisma.organizationBranding.create({
+    data: { organizationId: cenario.organization.id, themeId: "gold" },
+  });
 
   hostAtual.valor = "www.pendente-teste.test";
   const resultado = await resolverIdentidadeVisual();
 
-  expect(resultado).toEqual({ nome: siteConfig.nome, logo: null, logoAltura: null });
+  expect(resultado).toEqual({ nome: siteConfig.nome, logo: null, logoAltura: null, tema: TEMA_PADRAO });
 });
 
-test("host RESERVADO (domínio canônico, sem domínio próprio nenhum): mostra o logo da organização padrão (PUBLIC_ORG_SLUG)", async () => {
+test("host RESERVADO (domínio canônico, sem domínio próprio nenhum): mostra logo e tema da organização padrão (PUBLIC_ORG_SLUG)", async () => {
   const cenario = await novoCenario();
   await prisma.organization.update({
     where: { id: cenario.organization.id },
@@ -128,6 +181,9 @@ test("host RESERVADO (domínio canônico, sem domínio próprio nenhum): mostra 
       logoUrl: "https://cdn.example.test/logo-padrao.png",
       logoHeight: 40,
     },
+  });
+  await prisma.organizationBranding.create({
+    data: { organizationId: cenario.organization.id, themeId: "forest" },
   });
 
   // "localhost" é reservado em qualquer ambiente (hostnameReservado),
@@ -143,6 +199,7 @@ test("host RESERVADO (domínio canônico, sem domínio próprio nenhum): mostra 
     nome: org.name,
     logo: "https://cdn.example.test/logo-padrao.png",
     logoAltura: 40,
+    tema: resolverTemaEfetivo("forest", null),
   });
 });
 
@@ -150,5 +207,5 @@ test("host desconhecido: genérico, nenhuma organização resolvida", async () =
   hostAtual.valor = "www.nunca-cadastrado-em-lugar-nenhum-teste.test";
   const resultado = await resolverIdentidadeVisual();
 
-  expect(resultado).toEqual({ nome: siteConfig.nome, logo: null, logoAltura: null });
+  expect(resultado).toEqual({ nome: siteConfig.nome, logo: null, logoAltura: null, tema: TEMA_PADRAO });
 });

@@ -2,12 +2,15 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
+import { Mail, Lock } from "lucide-react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { AvisoAcesso } from "./AvisoAcesso";
 import { LogoOuTituloAcesso } from "@/components/LogoOuTituloAcesso";
+import { InputComIcone } from "@/components/InputComIcone";
+import { temaCssVars } from "@/lib/branding/tema-css-vars";
+import type { Tema } from "@/lib/branding/temas";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardDescription } from "@/components/ui/card";
 
@@ -15,10 +18,12 @@ export function LoginForm({
   nome,
   logo,
   logoAltura,
+  tema,
 }: {
   nome: string;
   logo: string | null;
   logoAltura: number | null;
+  tema: Tema;
 }) {
   const router = useRouter();
   const [erro, setErro] = useState<string | null>(null);
@@ -52,7 +57,10 @@ export function LoginForm({
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/40 px-4">
+    <div
+      className="min-h-screen flex items-center justify-center bg-muted/40 px-4"
+      style={temaCssVars(tema)}
+    >
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <LogoOuTituloAcesso nome={nome} logo={logo} logoAltura={logoAltura} />
@@ -62,11 +70,19 @@ export function LoginForm({
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="email">E-mail</Label>
-              <Input id="email" name="email" type="email" required autoComplete="email" />
+              <InputComIcone
+                icon={Mail}
+                id="email"
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="senha">Senha</Label>
-              <Input
+              <InputComIcone
+                icon={Lock}
                 id="senha"
                 name="senha"
                 type="password"

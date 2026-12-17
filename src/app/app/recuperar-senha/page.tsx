@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { resolverIdentidadeVisual } from "@/lib/identidade-visual-login";
 import { LogoOrganizacao } from "@/components/LogoOuTituloAcesso";
+import { temaCssVars } from "@/lib/branding/tema-css-vars";
 import {
   Card,
   CardContent,
@@ -12,13 +13,16 @@ import { RecuperarSenhaForm } from "./RecuperarSenhaForm";
 
 // Pedido de recuperação. Página pública, sem sessão — mesma resolução
 // de identidade visual do /app/login (ver @/lib/identidade-visual-login):
-// domínio custom ou reservado mostram o logo da organização, senão a
-// marca genérica.
+// domínio custom ou reservado mostram o logo e o tema (cor) da
+// organização, senão a marca e a paleta genéricas.
 export default async function RecuperarSenhaPage() {
-  const { nome, logo, logoAltura } = await resolverIdentidadeVisual();
+  const { nome, logo, logoAltura, tema } = await resolverIdentidadeVisual();
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
+    <div
+      className="flex min-h-screen items-center justify-center bg-muted/40 px-4"
+      style={temaCssVars(tema)}
+    >
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <LogoOrganizacao nome={nome} logo={logo} logoAltura={logoAltura} />

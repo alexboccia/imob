@@ -1,11 +1,12 @@
 "use client";
 
 import { useActionState } from "react";
+import { Lock } from "lucide-react";
 import { redefinirSenha } from "./actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
 import { ErroCampo } from "@/components/admin/ErroCampo";
 import { SENHA_MINIMA, SENHA_MAXIMA } from "@/lib/senha";
-import { Input } from "@/components/ui/input";
+import { InputComIcone } from "@/components/InputComIcone";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 
@@ -20,7 +21,8 @@ export function NovaSenhaForm({ token }: { token: string }) {
     <form action={formAction} className="space-y-4">
       <div className="space-y-1.5">
         <Label htmlFor="senha">Nova senha</Label>
-        <Input
+        <InputComIcone
+          icon={Lock}
           id="senha"
           name="senha"
           type="password"

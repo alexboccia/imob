@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
+import { Mail } from "lucide-react";
 import { pedirRecuperacaoSenha } from "./actions";
-import { Input } from "@/components/ui/input";
+import { InputComIcone } from "@/components/InputComIcone";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 
@@ -27,7 +28,7 @@ export function RecuperarSenhaForm() {
     <form action={formAction} className="space-y-4">
       <div className="space-y-1.5">
         <Label htmlFor="email">E-mail</Label>
-        <Input id="email" name="email" type="email" required autoComplete="email" />
+        <InputComIcone icon={Mail} id="email" name="email" type="email" required autoComplete="email" />
       </div>
       <Button type="submit" disabled={pendente} className="w-full">
         {pendente ? "Enviando..." : "Enviar link de recuperação"}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { verificarTokenReset } from "@/lib/acesso-token";
 import { resolverIdentidadeVisual } from "@/lib/identidade-visual-login";
 import { LogoOrganizacao } from "@/components/LogoOuTituloAcesso";
+import { temaCssVars } from "@/lib/branding/tema-css-vars";
 import { NovaSenhaForm } from "./NovaSenhaForm";
 import {
   Card,
@@ -26,7 +27,10 @@ export default async function RedefinirSenhaPage({
   ]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
+    <div
+      className="flex min-h-screen items-center justify-center bg-muted/40 px-4"
+      style={temaCssVars(identidade.tema)}
+    >
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <LogoOrganizacao
