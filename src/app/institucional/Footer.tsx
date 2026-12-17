@@ -42,7 +42,8 @@ export function Footer() {
           </div>
           <div className="space-y-2.5">
             <p className="font-bold">Legal</p>
-            <span className="block text-slate-500">Política de Privacidade (em preparação)</span>
+            <Link href="/politica-de-privacidade" className="block text-slate-600 hover:text-[var(--syntaks-blue)]">Política de Privacidade</Link>
+            <Link href="/termos-de-uso" className="block text-slate-600 hover:text-[var(--syntaks-blue)]">Termos de Uso</Link>
           </div>
         </div>
       </div>

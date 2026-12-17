@@ -127,6 +127,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [
       { url: base, lastModified: agora, changeFrequency: "weekly", priority: 1 },
       { url: `${base}/planos`, lastModified: agora, changeFrequency: "monthly", priority: 0.8 },
+      {
+        url: `${base}/politica-de-privacidade`,
+        lastModified: agora,
+        changeFrequency: "yearly",
+        priority: 0.3,
+      },
+      { url: `${base}/termos-de-uso`, lastModified: agora, changeFrequency: "yearly", priority: 0.3 },
     ];
   }
 

@@ -13,6 +13,20 @@ describe("decidirRotaInstitucional", () => {
     });
   });
 
+  test("/politica-de-privacidade reescreve para /institucional/politica-de-privacidade", () => {
+    expect(decidirRotaInstitucional("/politica-de-privacidade")).toEqual({
+      tipo: "rewrite",
+      destino: "/institucional/politica-de-privacidade",
+    });
+  });
+
+  test("/termos-de-uso reescreve para /institucional/termos-de-uso", () => {
+    expect(decidirRotaInstitucional("/termos-de-uso")).toEqual({
+      tipo: "rewrite",
+      destino: "/institucional/termos-de-uso",
+    });
+  });
+
   test("qualquer outro caminho não é encontrado (lista fechada)", () => {
     expect(decidirRotaInstitucional("/imoveis")).toEqual({ tipo: "nao_encontrado" });
     expect(decidirRotaInstitucional("/corretores/abc")).toEqual({ tipo: "nao_encontrado" });
