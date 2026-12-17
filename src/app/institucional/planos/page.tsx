@@ -25,13 +25,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const dynamic = "force-dynamic";
 
-// Valores da proposta de precificação já estudada (ver
-// docs/comercial/07-precificacao.md) — nenhum valor inventado aqui.
-// Todos os planos liberam as mesmas funcionalidades (ver mesmo
-// documento, "Funcionalidades disponíveis: Todas"); o que muda entre
-// eles é a faixa de usuários incluída.
+// Todos os planos liberam as mesmas funcionalidades — o que muda entre
+// eles é o limite de imóveis e o número de usuários incluídos. O
+// primeiro item da lista é por plano (limite de imóveis); os demais
+// sete são comuns aos quatro.
 const FUNCIONALIDADES_COMUNS = [
-  "Imóveis e clientes ilimitados",
   "Pipeline de negociações",
   "Agenda e visitas",
   "Gerador de divulgação automático",
@@ -43,24 +41,31 @@ const FUNCIONALIDADES_COMUNS = [
 
 const PLANOS = [
   {
-    nome: "Piloto",
-    preco: "R$ 149",
-    nota: "Grátis por 60 dias, depois R$ 149/mês",
-    usuarios: "Até 3 usuários",
+    nome: "Essencial",
+    preco: "R$ 74,90",
+    limiteImoveis: "Até 50 imóveis e clientes ilimitados",
+    usuarios: "1 usuário incluso",
     destaque: false,
   },
   {
-    nome: "Essencial",
-    preco: "R$ 249",
-    nota: "R$ 249/mês",
-    usuarios: "Até 10 usuários",
+    nome: "Profissional",
+    preco: "R$ 149,90",
+    limiteImoveis: "Até 250 imóveis e clientes ilimitados",
+    usuarios: "2 usuários inclusos",
     destaque: true,
   },
   {
-    nome: "Crescimento",
-    preco: "R$ 449",
-    nota: "R$ 449/mês",
-    usuarios: "Até 25 usuários",
+    nome: "Avançado",
+    preco: "R$ 224,90",
+    limiteImoveis: "Até 500 imóveis e clientes ilimitados",
+    usuarios: "3 usuários inclusos",
+    destaque: false,
+  },
+  {
+    nome: "Expansão",
+    preco: "R$ 300,00",
+    limiteImoveis: "Até 1.000 imóveis e clientes ilimitados",
+    usuarios: "5 usuários inclusos",
     destaque: false,
   },
 ] as const;
@@ -83,13 +88,14 @@ export default function PlanosPage() {
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-600">
             Todos os planos liberam o sistema completo — pipeline, agenda, comissões, site
-            próprio e gerador de divulgação. O que muda é só o número de usuários incluídos.
+            próprio e gerador de divulgação. O que muda é o limite de imóveis e o número de
+            usuários incluídos.
           </p>
         </div>
       </section>
 
       <section className="pb-20">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-6 sm:grid-cols-3">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-6 sm:grid-cols-2 lg:grid-cols-4">
           {PLANOS.map((plano) => (
             <div
               key={plano.nome}
@@ -108,7 +114,7 @@ export default function PlanosPage() {
                   className="mb-3 w-fit rounded-full px-3 py-1 text-xs font-bold text-white"
                   style={{ background: "var(--syntaks-blue)" }}
                 >
-                  Mais escolhido
+                  Recomendado
                 </span>
               )}
               <p className="text-lg font-extrabold">{plano.nome}</p>
@@ -116,12 +122,15 @@ export default function PlanosPage() {
                 {plano.preco}
                 <span className="text-base font-semibold text-slate-500">/mês</span>
               </p>
-              <p className="mt-1 text-sm text-slate-500">{plano.nota}</p>
               <p className="mt-4 text-sm font-bold" style={{ color: "var(--syntaks-blue)" }}>
                 {plano.usuarios}
               </p>
 
               <ul className="mt-6 flex flex-1 flex-col gap-2.5 text-sm">
+                <li className="flex items-start gap-2">
+                  <Check className="mt-0.5 size-4 shrink-0" style={{ color: "var(--syntaks-blue)" }} aria-hidden />
+                  <span className="text-slate-700">{plano.limiteImoveis}</span>
+                </li>
                 {FUNCIONALIDADES_COMUNS.map((item) => (
                   <li key={item} className="flex items-start gap-2">
                     <Check className="mt-0.5 size-4 shrink-0" style={{ color: "var(--syntaks-blue)" }} aria-hidden />
@@ -144,7 +153,7 @@ export default function PlanosPage() {
         </div>
 
         <p className="mx-auto mt-10 max-w-2xl px-6 text-center text-sm text-slate-500">
-          Equipes maiores que 25 usuários: fale com a gente para um plano sob medida.
+          Precisa de mais acesso? Usuário adicional sai por R$ 29,90/mês, em qualquer plano.
           Condições de cancelamento e portabilidade de dados são definidas na proposta
           comercial individual, antes de qualquer contratação.
         </p>
