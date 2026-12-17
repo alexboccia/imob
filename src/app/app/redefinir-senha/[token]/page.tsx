@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { verificarTokenReset } from "@/lib/acesso-token";
+import { resolverIdentidadeVisual } from "@/lib/identidade-visual-login";
+import { LogoOrganizacao } from "@/components/LogoOuTituloAcesso";
 import { NovaSenhaForm } from "./NovaSenhaForm";
 import {
   Card,
@@ -18,12 +20,20 @@ export default async function RedefinirSenhaPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const resultado = await verificarTokenReset(token);
+  const [resultado, identidade] = await Promise.all([
+    verificarTokenReset(token),
+    resolverIdentidadeVisual(),
+  ]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
+          <LogoOrganizacao
+            nome={identidade.nome}
+            logo={identidade.logo}
+            logoAltura={identidade.logoAltura}
+          />
           <CardTitle>Nova senha</CardTitle>
           <CardDescription>
             {resultado.valido

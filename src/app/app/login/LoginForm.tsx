@@ -1,22 +1,15 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { AvisoAcesso } from "./AvisoAcesso";
-import { larguraCaixaLogo } from "@/lib/logo";
+import { LogoOuTituloAcesso } from "@/components/LogoOuTituloAcesso";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardDescription } from "@/components/ui/card";
 
 export function LoginForm({
   nome,
@@ -58,34 +51,11 @@ export function LoginForm({
     router.refresh();
   }
 
-  // Mesma fórmula de altura/largura do SiteHeader (object-contain, nunca
-  // distorce) — o logo aqui é só identidade visual de quem está
-  // entrando, não precisa do mesmo componente, mas precisa do mesmo
-  // enquadramento pra não ficar esticado/cortado.
-  const altura = logoAltura && logoAltura > 0 ? logoAltura : 48;
-  const largura = larguraCaixaLogo(altura);
-
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted/40 px-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
-          {logo ? (
-            <span
-              className="relative mx-auto mb-2 block max-w-full"
-              style={{ height: altura, width: largura }}
-            >
-              <Image
-                src={logo}
-                alt={nome}
-                fill
-                sizes={`${largura}px`}
-                className="object-contain"
-                priority
-              />
-            </span>
-          ) : (
-            <CardTitle>{nome}</CardTitle>
-          )}
+          <LogoOuTituloAcesso nome={nome} logo={logo} logoAltura={logoAltura} />
           <CardDescription>Painel administrativo</CardDescription>
         </CardHeader>
         <CardContent>

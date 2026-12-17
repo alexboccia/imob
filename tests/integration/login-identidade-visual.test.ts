@@ -18,7 +18,7 @@ vi.mock("@/lib/site-url", async (importarOriginal) => {
 import { prisma } from "@/lib/prisma";
 import { criarCenario } from "@/test/fixtures";
 import { siteConfig } from "@/lib/site-config";
-import { resolverIdentidadeVisual } from "@/app/app/login/page";
+import { resolverIdentidadeVisual } from "@/lib/identidade-visual-login";
 
 // =======================================================================
 // Logo na tela de /app/login — "a organização desta página" só existe em
