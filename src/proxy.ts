@@ -5,6 +5,7 @@ import { platformAuthConfig } from "@/lib/platform/auth.config";
 import { normalizarHostname, hostnameReservado, hostnameInstitucional } from "@/lib/platform/hostname";
 import { resolverOrgSlugPorHostname } from "@/lib/platform/organization-domain";
 import { decidirRotaInstitucional } from "@/lib/platform/institucional-routing";
+import { resolverRedirectDominioBruto } from "@/lib/platform/redirect-dominio-bruto";
 
 // Next.js só permite um arquivo de middleware — as duas áreas (/app,
 // identidade de OrganizationMember; /platform, identidade de
@@ -144,6 +145,9 @@ async function resolverTenantPorHost(req: NextRequest): Promise<NextResponse | u
 }
 
 export default async function proxy(req: NextRequest) {
+  const redirectDominioBruto = resolverRedirectDominioBruto(req);
+  if (redirectDominioBruto) return redirectDominioBruto;
+
   if (req.nextUrl.pathname.startsWith("/platform")) {
     return (platformMiddleware as MiddlewareFn)(req);
   }
