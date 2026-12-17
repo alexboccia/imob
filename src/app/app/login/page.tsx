@@ -1,99 +1,54 @@
-"use client";
-
-import { Suspense, useState } from "react";
-import Link from "next/link";
-import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
-import { AvisoAcesso } from "./AvisoAcesso";
+import { headers } from "next/headers";
+import { prisma } from "@/lib/prisma";
+import { resolverOrigemPublicacao } from "@/lib/platform/organization-domain";
 import { siteConfig } from "@/lib/site-config";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
+import { LoginForm } from "./LoginForm";
 
-export default function LoginPage() {
-  const router = useRouter();
-  const [erro, setErro] = useState<string | null>(null);
-  const [carregando, setCarregando] = useState(false);
+// /app/login é UMA ÚNICA rota, compartilhada por toda organização da
+// plataforma (ver proxy.ts: /app é 100% host-agnóstico — quem é a
+// organização só se sabe DEPOIS de validar a senha, porque a mesma
+// pessoa pode pertencer a mais de uma). Então não existe "a organização
+// desta página" em geral — existe só quando o Host da requisição é um
+// domínio CUSTOM já confirmado de uma organização específica (ex:
+// www.imobiliariax.com.br): nesse caso, e só nesse, mostramos o logo
+// dela. Host reservado (domínio canônico da plataforma, sem domínio
+// próprio) continua neutro — várias organizações sem domínio próprio
+// dividem o mesmo host, não há logo correto pra escolher entre elas.
+export async function resolverIdentidadeVisual(): Promise<{
+  nome: string;
+  logo: string | null;
+  logoAltura: number | null;
+}> {
+  const hostBruto = (await headers()).get("host");
+  const origem = await resolverOrigemPublicacao(hostBruto);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setCarregando(true);
-    setErro(null);
-
-    const formData = new FormData(event.currentTarget);
-    const resultado = await signIn("credentials", {
-      email: formData.get("email"),
-      senha: formData.get("senha"),
-      redirect: false,
-    });
-
-    setCarregando(false);
-
-    if (!resultado || resultado.error) {
-      if (resultado?.code === "too_many_attempts") {
-        setErro("Muitas tentativas. Aguarde alguns minutos e tente novamente.");
-      } else {
-        setErro("E-mail ou senha inválidos.");
-      }
-      return;
-    }
-
-    router.push("/app");
-    router.refresh();
+  if (origem.tipo !== "custom") {
+    return { nome: siteConfig.nome, logo: null, logoAltura: null };
   }
 
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/40 px-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-          <CardTitle>{siteConfig.nome}</CardTitle>
-          <CardDescription>Painel administrativo</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="email">E-mail</Label>
-              <Input id="email" name="email" type="email" required autoComplete="email" />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="senha">Senha</Label>
-              <Input
-                id="senha"
-                name="senha"
-                type="password"
-                required
-                autoComplete="current-password"
-              />
-            </div>
-            <Suspense fallback={null}>
-              <AvisoAcesso />
-            </Suspense>
-            {erro && (
-              <p role="alert" className="text-destructive text-sm">
-                {erro}
-              </p>
-            )}
-            <Button type="submit" disabled={carregando} className="w-full">
-              {carregando ? "Entrando..." : "Entrar"}
-            </Button>
-            {/* Sem esta saída, esquecer a senha significava telefonar
-                para alguém. É a razão de existir da fase. */}
-            <Link
-              href="/app/recuperar-senha"
-              className="block text-center text-sm text-primary underline-offset-4 hover:underline"
-            >
-              Esqueci minha senha
-            </Link>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
-  );
+  const organizacao = await prisma.organization.findUnique({
+    where: { id: origem.organizationId },
+    select: { name: true },
+  });
+  if (!organizacao) return { nome: siteConfig.nome, logo: null, logoAltura: null };
+
+  // Consulta própria (não aninhada na de cima): OrganizationSettings é
+  // tenant-scoped (@/lib/prisma.ts) — passar organizationId já dentro do
+  // `where` satisfaz a guarda sem precisar de contexto de tenant (que
+  // ainda não existe aqui, pré-login), mesmo padrão do resto do código.
+  const settings = await prisma.organizationSettings.findUnique({
+    where: { organizationId: origem.organizationId },
+    select: { logoUrl: true, logoHeight: true },
+  });
+
+  return {
+    nome: organizacao.name,
+    logo: settings?.logoUrl ?? null,
+    logoAltura: settings?.logoHeight ?? null,
+  };
+}
+
+export default async function LoginPage() {
+  const { nome, logo, logoAltura } = await resolverIdentidadeVisual();
+  return <LoginForm nome={nome} logo={logo} logoAltura={logoAltura} />;
 }
