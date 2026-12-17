@@ -63,7 +63,7 @@ const PLANOS = [
   },
   {
     nome: "Expansão",
-    preco: "R$ 300,00",
+    preco: "R$ 299,90",
     limiteImoveis: "Até 1.000 imóveis e clientes ilimitados",
     usuarios: "5 usuários inclusos",
     destaque: false,
