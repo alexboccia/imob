@@ -6,7 +6,6 @@ import {
   aceitarTodos,
   recusarOpcionais,
   salvarPreferencias,
-  revogar,
   abrirPreferenciasCookies,
   inscreverConsentimento,
 } from "@/lib/cookie-consent-store";
@@ -65,13 +64,21 @@ describe("ações do store", () => {
     expect(lerConsentimento(storage)?.categorias.analiticos).toBe(false);
   });
 
-  test("revogar remove o registro — volta a ser null", () => {
+  // "Revogar" (seção 9 da Política de Cookies) é feito reabrindo as
+  // preferências e recusando/desmarcando o analítico — recusarOpcionais
+  // é o mecanismo. Grava um registro NOVO e válido (não apaga): o banner
+  // não deve reaparecer depois, porque existe sim uma decisão válida.
+  test("revogar via recusarOpcionais: registro continua válido (não-null), banner não reaparece", () => {
     const { storage } = localStorageFalso();
     montarJanela(storage);
     aceitarTodos();
-    expect(lerConsentimento(storage)).not.toBeNull();
-    revogar();
-    expect(lerConsentimento(storage)).toBeNull();
+    expect(lerConsentimento(storage)?.categorias.analiticos).toBe(true);
+
+    recusarOpcionais();
+    const registro = lerConsentimento(storage);
+    expect(registro).not.toBeNull();
+    expect(registro?.categorias.analiticos).toBe(false);
+    expect(registro?.categorias.necessarios).toBe(true);
   });
 });
 
