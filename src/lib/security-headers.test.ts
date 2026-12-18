@@ -70,6 +70,15 @@ describe("liberação do Google Tag Manager / GA4 (Fase 142)", () => {
     // Nenhum outro curinga de domínio Google além do documentado acima.
     expect(connectSrc.match(/\*\.[\w.-]*google[\w.-]*/g)).toEqual(["*.google-analytics.com"]);
   });
+
+  test("img-src libera só o domínio exato do GTM (pixels /td e /a) — sem curinga", () => {
+    const imgSrc = csp(construirHeadersSeguranca())
+      .split("; ")
+      .find((d) => d.startsWith("img-src"))!;
+    expect(imgSrc).toContain("https://www.googletagmanager.com");
+    expect(imgSrc).not.toContain("*.googletagmanager.com");
+    expect(imgSrc).not.toContain("google-analytics");
+  });
 });
 
 describe("produção", () => {

@@ -13,10 +13,17 @@
 //   - *.sentry.io / *.ingest.*.sentry.io → connect-src: eventos de erro
 //   - www.google.com             → frame-src: mapa embarcado na página do imóvel
 //   - www.youtube.com, player.vimeo.com → frame-src: vídeo do imóvel (link de embed)
-//   - www.googletagmanager.com   → script-src/connect-src: contêiner GTM do
-//     site institucional (GoogleTagManager.tsx) — confirmado por teste real
-//     que SEM isso o navegador bloqueia o próprio gtm.js por CSP (o script
-//     ficava no DOM mas a requisição nunca completava).
+//   - www.googletagmanager.com   → script-src/connect-src/img-src: contêiner
+//     GTM do site institucional (GoogleTagManager.tsx) — confirmado por
+//     teste real que SEM isso o navegador bloqueia o próprio gtm.js por CSP
+//     (o script ficava no DOM mas a requisição nunca completava). O img-src
+//     foi adicionado depois (validação em produção pelo Tag Assistant):
+//     algumas tags do próprio contêiner (ex: diagnóstico/"td" e pixel de
+//     fallback "a") carregam como <img>, não <script>/fetch — sem
+//     img-src liberado o navegador bloqueava essas duas requisições
+//     (confirmado no console: violação da diretiva img-src para
+//     googletagmanager.com/td e /a), mesmo com o gtm.js já rodando e a tag
+//     GA4 já tendo disparado com sucesso por script-src/connect-src.
 //   - www.google-analytics.com, analytics.google.com → connect-src: hits do
 //     GA4 publicado dentro do contêiner (confirmado por requisição de rede
 //     real, não só por configuração — ver docs/tecnico/fase-142-google-tag-
@@ -58,7 +65,14 @@ function hostR2(): ImagemHost | null {
 export const R2_IMAGE_HOST = hostR2();
 
 function construirCsp(producao: boolean): string {
-  const imgSrc = ["'self'", "data:", "blob:", "https://unpkg.com", "https://*.tile.openstreetmap.org"];
+  const imgSrc = [
+    "'self'",
+    "data:",
+    "blob:",
+    "https://unpkg.com",
+    "https://*.tile.openstreetmap.org",
+    "https://www.googletagmanager.com",
+  ];
   if (R2_IMAGE_HOST) imgSrc.push(`https://${R2_IMAGE_HOST.hostname}`);
 
   const diretivas: Record<string, string[]> = {

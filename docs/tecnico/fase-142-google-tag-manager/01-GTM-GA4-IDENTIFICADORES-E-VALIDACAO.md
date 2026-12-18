@@ -667,3 +667,85 @@ Pendências remanescentes, nenhuma bloqueante para o deploy em si:
 - Avaliar, à parte, se o `page_location` automático do GTM (fora do
   nosso código) também precisa de uma transformação de query string no
   próprio painel do GTM.
+
+## 20. Deploy, smoke test em produção e correção da CSP de `img-src` (2026-12-18)
+
+### 20.1. Push e deploy
+
+Commit `2dc7a16` enviado para `origin/main`
+(`caae842..2dc7a16`), confirmado como o único commit à frente do
+remoto antes do push e contendo exatamente os 14 arquivos da seção 16.
+Deploy confirmado em produção via o cabeçalho `Content-Security-Policy`
+da resposta de `https://www.syntaks.com.br/` (incondicional — não
+depende de consentimento do visitante), que passou a incluir
+`www.googletagmanager.com` em `script-src` e os domínios do GA4 em
+`connect-src`.
+
+### 20.2. Smoke test em produção
+
+Validado com Playwright real contra `https://www.syntaks.com.br/`:
+- Carga inicial sem consentimento: 0 requisições GTM/GA4 (fail-closed
+  confirmado).
+- Banner de cookies visível normalmente.
+- Após "Aceitar todos": `gtm.js?id=GTM-NL4KPPQC` carregado — contêiner
+  correto.
+- Navegação SPA (`/` → `/planos`): evento `syntaks_virtual_pageview`
+  disparado no dataLayer com `pageReferrer: "https://www.syntaks.com.br/"`
+  — comportamento correto.
+- `/app/login` e `/platform/login` em `demo.syntaks.com.br`: 0
+  requisições GTM em ambas — isolamento confirmado.
+- Nenhum erro de console nesta rodada.
+
+Nesta primeira rodada, nenhuma requisição ao GA4 foi observada — a
+publicação ("Submit") das configurações feitas no painel do GTM ainda
+não tinha sido confirmada. Após a publicação, o Tag Assistant detectou
+o contêiner `GTM-NL4KPPQC` corretamente e a tag GA4 (`G-QTD7L31DLY`)
+disparou uma vez — porém o console acusou 6 violações da diretiva
+`img-src`, bloqueando `https://www.googletagmanager.com/td` e
+`https://www.googletagmanager.com/a`.
+
+### 20.3. Causa confirmada e correção
+
+`img-src` nunca incluiu `googletagmanager.com` — só `script-src` e
+`connect-src` tinham sido liberados (seções anteriores). Duas tags do
+próprio contêiner (diagnóstico `/td` e pixel de fallback `/a`) carregam
+como `<img>`, não via `<script>`/`fetch`, e por isso não eram cobertas
+por essas duas diretivas.
+
+Correção em `src/lib/security-headers.ts`: adicionado
+`https://www.googletagmanager.com` (host exato, sem curinga, igual ao
+padrão já usado em `script-src`/`connect-src`) ao array `imgSrc`.
+Comentário do mapa de domínios atualizado para documentar as três
+diretivas num só lugar.
+
+**Sobre o escopo "exclusivamente institucional" pedido**: a CSP deste
+projeto é construída por `construirHeadersSeguranca()` e aplicada
+site-wide via `next.config.ts` `headers()` — não há (e a seção 14/
+comentário do próprio arquivo já documenta a decisão, tomada antes
+desta correção, de não introduzir) uma CSP diferente por host/caminho,
+pelo risco de duas CSPs no mesmo header serem somadas como interseção
+pelo navegador em vez de uma substituir a outra. A liberação de
+`img-src` segue exatamente o mesmo padrão já adotado para `script-src`
+e `connect-src` nesta mesma fase: site-wide na configuração, mas
+dormente fora de `institucional/layout.tsx`, porque `GoogleTagManager.tsx`
+só é importado ali — confirmado por grep e, nesta mesma seção, por
+teste real mostrando 0 requisições GTM em `/app/login` e
+`/platform/login`. Nenhuma permissão nova de fato chega a tenants,
+plataforma administrativa ou ambiente demo: eles continuam sem nenhum
+componente que carregue o GTM.
+
+### 20.4. Testes e build
+
+- `npx tsc --noEmit`: limpo.
+- `npx eslint` nos dois arquivos alterados: limpo.
+- `npx vitest run src/lib/security-headers.test.ts`: 10/10 (1 teste
+  novo, cobrindo que `img-src` libera só o host exato do GTM, sem
+  curinga e sem `google-analytics`).
+- `npx vitest run` (suíte completa): **3986/3986** (3985 + 1 novo).
+- `next build` (produção): limpo, sem erros.
+
+### 20.5. Parecer
+
+**GO**, condicionado à autorização explícita do usuário para
+commit/push/deploy desta correção pontual — nenhuma outra regra de
+consentimento, revogação ou isolamento do GTM foi alterada.
