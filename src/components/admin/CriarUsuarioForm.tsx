@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ErroCampo } from "@/components/admin/ErroCampo";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { PAPEL_USUARIO_LABEL } from "@/lib/format";
 import { rotuloSelecionado } from "@/lib/select-rotulo";
 import {
@@ -38,6 +39,7 @@ export function CriarUsuarioForm({
     convidarUsuario,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estado, "Usuário convidado.");
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {

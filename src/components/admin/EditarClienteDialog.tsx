@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { atualizarPessoa } from "@/app/app/clientes/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { Pencil } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -93,6 +94,7 @@ function ConteudoEdicao({
   const [fechado, setFechado] = useState(false);
   const acao = atualizarPessoa.bind(null, personId);
   const [estado, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);
+  useActionToast(estado, "Cliente atualizado.");
 
   // Sucesso ou cancelamento explícito encerram esta sessão — a próxima
   // vez que "Editar" for clicado, uma sessão nova (key diferente) nasce

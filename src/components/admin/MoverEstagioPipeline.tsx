@@ -3,6 +3,7 @@
 import { useActionState, useId } from "react";
 import { atualizarEstagioInteresse } from "@/app/app/clientes/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { ESTAGIOS_INTERESSE, ESTAGIO_INTERESSE_LABEL } from "@/lib/property-interest-schema";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -32,6 +33,7 @@ export function MoverEstagioPipeline({
 }) {
   const acao = atualizarEstagioInteresse.bind(null, interesseId);
   const [estado, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);
+  useActionToast(estado, "Estágio atualizado.");
   const selectId = useId();
 
   return (

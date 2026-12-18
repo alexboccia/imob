@@ -7,6 +7,7 @@ import {
   descartarSolicitacaoVisita,
 } from "@/app/app/agendamentos/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,10 +37,12 @@ export function SolicitacaoVisitaCard({
     confirmarSolicitacaoVisita.bind(null, item.id),
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoConfirmar, "Visita confirmada.");
   const [estadoDescartar, descartarAction, descartando] = useActionState(
     descartarSolicitacaoVisita.bind(null, item.id),
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoDescartar, "Solicitação descartada.");
 
   // Enquanto uma das duas está em voo, a outra fica indisponível: as
   // duas decidem o MESMO registro, e deixar as duas clicáveis convidaria

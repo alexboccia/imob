@@ -39,9 +39,13 @@ export function TipoImovelLinha({
   // Sucesso não fecha o dialog explicitamente por setState — a Server
   // Action já chama revalidatePath, então o item some da lista do Server
   // Component pai e esta linha (com o dialog) desmonta sozinha, mesmo
-  // comportamento do ConfirmDeleteButton pré-existente.
+  // comportamento do ConfirmDeleteButton pré-existente. O toast de
+  // sucesso dispara antes disso acontecer (sonner é um portal global,
+  // independente do ciclo de vida desta linha).
   useEffect(() => {
-    if (!estado.success && estado.message) {
+    if (estado.success) {
+      toast.success("Tipo de imóvel removido.");
+    } else if (estado.message) {
       toast.error(estado.message);
     }
   }, [estado]);

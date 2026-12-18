@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { criarInteressePessoa } from "@/app/app/clientes/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { normalizarTexto } from "@/lib/texto";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -60,6 +61,7 @@ export function RelacionarImovelForm({
 }) {
   const acao = criarInteressePessoa.bind(null, pessoaId);
   const [estado, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);
+  useActionToast(estado, "Imóvel relacionado.");
 
   if (imoveisDisponiveis.length === 0) {
     return (

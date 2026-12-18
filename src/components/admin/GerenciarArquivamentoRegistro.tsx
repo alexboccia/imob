@@ -4,6 +4,7 @@ import { useActionState, useId, useState } from "react";
 import { Archive, ArchiveRestore, AlertTriangle, Trash2 } from "lucide-react";
 import type { ActionState } from "@/lib/action-result";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -107,6 +108,7 @@ function BotaoArquivarOuRestaurar({
     arquivadoEm ? acaoRestaurar : acaoArquivar,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estado, arquivadoEm ? "Restaurado." : "Arquivado.");
 
   return (
     // "Reversível — pode ser restaurado a qualquer momento." virou
@@ -203,6 +205,7 @@ function ConteudoExclusao({
   const [fechado, setFechado] = useState(false);
   const [confirmacao, setConfirmacao] = useState("");
   const [estado, formAction, pendente] = useActionState(acaoExcluir, ESTADO_INICIAL_ACAO);
+  useActionToast(estado, "Excluído.");
   const idConfirmacao = useId();
 
   // Sucesso fecha e some (a listagem/página já se revalida sozinha via

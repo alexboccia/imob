@@ -7,6 +7,7 @@ import {
   corrigirDadosFechamento,
 } from "@/app/app/clientes/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { formatarDataHoraNoFuso } from "@/lib/fuso-horario";
 import { rotuloAtorTransicao, type AtorTransicao } from "@/lib/ator-transicao";
 import { formatarPreco } from "@/lib/format";
@@ -115,12 +116,14 @@ export function FechamentoInteresse({
     correcaoAcao,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoCorrecao, "Dados corrigidos.");
 
   const ganhoAcao = marcarInteresseComoGanho.bind(null, interesseId);
   const [estadoGanho, formActionGanho, pendenteGanho] = useActionState(
     ganhoAcao,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoGanho, "Negociação marcada como ganha.");
 
   const [abertoPerdido, setAbertoPerdido] = useState(false);
   const perdidoAcao = marcarInteresseComoPerdido.bind(null, interesseId);
@@ -128,6 +131,7 @@ export function FechamentoInteresse({
     perdidoAcao,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoPerdido, "Negociação marcada como perdida.");
 
   if (stage === "WON") {
     return (

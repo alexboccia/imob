@@ -8,6 +8,7 @@ import {
   cancelarFollowUp,
 } from "@/app/app/agendamentos/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import {
   formatarDataHoraNoFuso,
   paraDatetimeLocalNoFuso,
@@ -131,6 +132,7 @@ export function CriarFollowUp({
   const [aberto, setAberto] = useState(false);
   const acao = criarFollowUp.bind(null, propertyInterestId);
   const [estado, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);
+  useActionToast(estado, "Follow-up agendado.");
   const idAssunto = useId();
   const idData = useId();
   const idNotes = useId();
@@ -200,14 +202,17 @@ export function FollowUpAgendadoCard({
     atualizarFollowUp.bind(null, followUp.id),
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoEditar, "Follow-up atualizado.");
   const [estadoConcluir, formConcluir, pendenteConcluir] = useActionState(
     concluirFollowUp.bind(null, followUp.id),
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoConcluir, "Follow-up concluído.");
   const [estadoCancelar, formCancelar, pendenteCancelar] = useActionState(
     cancelarFollowUp.bind(null, followUp.id),
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoCancelar, "Follow-up cancelado.");
 
   const idAssunto = useId();
   const idData = useId();

@@ -8,6 +8,7 @@ import {
   removerInteresse,
 } from "@/app/app/clientes/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { formatarPreco } from "@/lib/format";
 import { obterProximaAcaoComercial } from "@/lib/proxima-acao-comercial";
 import { AgendamentoVisita } from "@/components/admin/AgendamentoVisita";
@@ -162,6 +163,7 @@ export function InteresseImovelItem({
     atualizarAcao,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoEstagio, "Estágio atualizado.");
 
   const favoritarAcao = alternarFavoritoInteresse.bind(null, interesse.id);
   const [, formActionFavorito, pendenteFavorito] = useActionState(
@@ -174,6 +176,7 @@ export function InteresseImovelItem({
     removerAcao,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoRemover, "Relacionamento removido.");
 
   const stageId = useId();
   const notesId = useId();

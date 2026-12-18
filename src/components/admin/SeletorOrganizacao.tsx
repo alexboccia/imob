@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { trocarOrganizacao } from "@/app/app/trocar-organizacao/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { PAPEL_USUARIO_LABEL } from "@/lib/format";
 import type { OrganizacaoAcessivel } from "@/lib/organizacoes-do-usuario";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ function OpcaoOrganizacao({
 }) {
   const acao = trocarOrganizacao.bind(null, organizacao.organizationId);
   const [estado, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);
+  useActionToast(estado);
 
   return (
     <form action={formAction} onSubmit={onTrocou}>

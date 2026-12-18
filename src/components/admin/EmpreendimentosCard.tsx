@@ -8,6 +8,7 @@ import {
   removerEmpreendimento,
 } from "@/app/app/empreendimentos/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { LIMITE_NOME_EMPREENDIMENTO } from "@/lib/empreendimento";
 import type { EmpreendimentoDaLista } from "@/lib/empreendimento-consultas";
 import { Card, CardContent } from "@/components/ui/card";
@@ -49,10 +50,12 @@ function LinhaEmpreendimento({
     renomear,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoRenomear, "Empreendimento renomeado.");
   const [estadoRemover, formRemover, removendo] = useActionState(
     remover,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoRemover, "Empreendimento removido.");
   const idNome = useId();
 
   return (
@@ -139,6 +142,7 @@ export function EmpreendimentosCard({
     criarEmpreendimento,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estado, "Empreendimento criado.");
   const idNovo = useId();
 
   return (

@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { criarOportunidadeDoContato } from "@/app/app/clientes/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { Button } from "@/components/ui/button";
 
 // Converte um contato do site em oportunidade, preservando a origem
@@ -19,6 +20,7 @@ import { Button } from "@/components/ui/button";
 export function BotaoCriarOportunidade({ interactionId }: { interactionId: string }) {
   const acao = criarOportunidadeDoContato.bind(null, interactionId);
   const [estado, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);
+  useActionToast(estado, "Oportunidade criada.");
 
   return (
     <form action={formAction} className="mt-2 flex flex-wrap items-center gap-2">

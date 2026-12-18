@@ -10,6 +10,7 @@ import { ErroCampo } from "@/components/admin/ErroCampo";
 import { CaracteristicaLinha } from "@/components/admin/caracteristicas/CaracteristicaLinha";
 import { criarCaracteristica } from "@/app/app/caracteristicas/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { normalizarTexto } from "@/lib/texto";
 
 // Redesenho de Características — Client Component (busca local por
@@ -47,6 +48,7 @@ export function CaracteristicasGrupoCard({
 }) {
   const [busca, setBusca] = useState("");
   const [estado, formAction, pendente] = useActionState(criarCaracteristica, ESTADO_INICIAL_ACAO);
+  useActionToast(estado, "Característica criada.");
 
   const buscaNormalizada = normalizarTexto(busca.trim());
   const visiveis = useMemo(() => {

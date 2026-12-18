@@ -10,6 +10,7 @@ import { ErroCampo } from "@/components/admin/ErroCampo";
 import { TipoImovelLinha } from "@/components/admin/tipos-imovel/TipoImovelLinha";
 import { criarTipoImovel } from "@/app/app/tipos-imovel/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { CabecalhoSecao } from "@/components/admin/ui/CabecalhoSecao";
 import { EstadoVazio } from "@/components/admin/ui/EstadoVazio";
 
@@ -52,6 +53,7 @@ export function TiposImovelGrupoCard({
   podeGerenciar: boolean;
 }) {
   const [estado, formAction, pendente] = useActionState(criarTipoImovel, ESTADO_INICIAL_ACAO);
+  useActionToast(estado, "Tipo de imóvel criado.");
   const total = opcoes.length;
   const idNovo = useId();
   const Icone = ICONE_POR_CATEGORIA[categoria];

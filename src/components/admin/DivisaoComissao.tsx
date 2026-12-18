@@ -7,6 +7,7 @@ import {
   removerParticipante,
 } from "@/app/app/clientes/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { formatarPreco, formatarValorExato } from "@/lib/format";
 import { CampoMoeda } from "@/components/admin/CampoMoeda";
 import {
@@ -168,6 +169,7 @@ function PainelDivisao({
     adicionar,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoAdicionar, "Participante adicionado.");
 
   const resumo = resumirDivisao(
     commissionValue,
@@ -327,10 +329,12 @@ function LinhaParticipante({
     atualizar,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoAtualizar, "Participante atualizado.");
   const [estadoRemover, formRemover, pendenteRemover] = useActionState(
     remover,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoRemover, "Participante removido.");
 
   // Estado DERIVADO do ledger, nunca persistido: uma coluna `status`
   // divergiria do histórico no primeiro cancelamento. Cancelado sai da
@@ -463,6 +467,7 @@ function FormularioPagamento({
 }) {
   const registrar = registrarPagamentoParticipante.bind(null, participanteId);
   const [estado, formAction, pendente] = useActionState(registrar, ESTADO_INICIAL_ACAO);
+  useActionToast(estado, "Pagamento registrado.");
   // CAMPO VAZIO de propósito: preencher com o saldo inteiro induziria a
   // confirmar no automático uma liquidação total que ninguém conferiu.
   // O saldo aparece como TEXTO ao lado, não como valor pré-digitado.
@@ -552,6 +557,7 @@ function LinhaPagamento({
 }) {
   const cancelar = cancelarPagamentoParticipante.bind(null, pagamento.id);
   const [estado, formAction, pendente] = useActionState(cancelar, ESTADO_INICIAL_ACAO);
+  useActionToast(estado, "Pagamento cancelado.");
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">

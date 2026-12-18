@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef } from "react";
 import { salvarConfiguracaoContato } from "@/app/app/configuracoes/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { formatarCodigoImovel } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -98,6 +99,8 @@ export function ConfiguracaoContatoForm({ config }: { config: ConfiguracaoInicia
     ESTADO_INICIAL_ACAO
   );
   const resumoRef = useRef<HTMLDivElement>(null);
+
+  useActionToast(estado);
 
   // Fase 58.3 — SALVAMENTO É TUDO-OU-NADA: um único campo inválido
   // descarta o formulário inteiro, inclusive os campos corretos (há

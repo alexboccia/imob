@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { salvarMeuPerfilPublico } from "@/app/app/meu-perfil/actions";
 import { CardPerfilPublico } from "@/components/admin/perfil-publico/CardPerfilPublico";
 import { CardFotoPublica } from "@/components/admin/perfil-publico/CardFotoPublica";
@@ -31,6 +32,7 @@ export function MeuPerfilPublicoForm({
     salvarMeuPerfilPublico,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estado, "Perfil atualizado.");
 
   return (
     <form action={formAction} className="space-y-4">

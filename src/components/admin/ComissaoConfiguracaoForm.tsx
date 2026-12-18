@@ -10,6 +10,7 @@ import { CabecalhoSecao } from "@/components/admin/ui/CabecalhoSecao";
 import { Percent } from "lucide-react";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
 import { salvarComissaoPadrao } from "@/app/app/configuracoes/comissao-actions";
+import { useActionToast } from "@/lib/use-action-toast";
 
 // Fase 124 (item 15) — interface administrativa para o percentual padrão
 // de comissão (infraestrutura criada na Fase 122, sem tela até aqui).
@@ -28,6 +29,8 @@ export function ComissaoConfiguracaoForm({
   percentualAtual: number | null;
 }) {
   const [estado, formAction, pendente] = useActionState(salvarComissaoPadrao, ESTADO_INICIAL_ACAO);
+
+  useActionToast(estado);
 
   return (
     <section className="min-w-0 space-y-4">

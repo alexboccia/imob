@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import Link from "next/link";
 import { criarInteressePessoa } from "@/app/app/clientes/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { ESTAGIO_INTERESSE_LABEL } from "@/lib/property-interest-schema";
 import { obterProximaAcaoComercial } from "@/lib/proxima-acao-comercial";
 import type { PropertyInterestStage, PropertyStatus } from "@/generated/prisma/client";
@@ -33,7 +34,8 @@ export function RecomendacaoClienteItem({
   };
 }) {
   const acao = criarInteressePessoa.bind(null, recomendacao.person.id);
-  const [, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);
+  const [estado, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);
+  useActionToast(estado);
   const propertyDisponivel = propertyStatus === "AVAILABLE";
   const proximaAcao = recomendacao.existingInterest
     ? obterProximaAcaoComercial(recomendacao.existingInterest.stage, propertyStatus)

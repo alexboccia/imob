@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { transferirResponsavelNegociacao } from "@/app/app/clientes/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { SeletorResponsavel } from "@/components/admin/SeletorResponsavel";
 import {
   SEM_RESPONSAVEL_LABEL,
@@ -42,6 +43,7 @@ export function ResponsavelNegociacao({
   const [aberto, setAberto] = useState(false);
   const acao = transferirResponsavelNegociacao.bind(null, interesseId);
   const [estado, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);
+  useActionToast(estado, "Responsável atualizado.");
 
   return (
     // Fase 66.1 — o valor e a ação ficavam lado a lado num flex-wrap: com

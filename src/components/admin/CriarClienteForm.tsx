@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
+import { toast } from "sonner";
 import { criarPessoa } from "@/app/app/clientes/actions";
 import { FormDisclosure } from "@/components/admin/FormDisclosure";
 import { Input } from "@/components/ui/input";
@@ -38,10 +39,13 @@ export function CriarClienteForm({
   useEffect(() => {
     if (estado.sucesso) {
       formRef.current?.reset();
+      toast.success("Cliente cadastrado com sucesso.");
       onSuccess?.();
+    } else if (estado.erro) {
+      toast.error(estado.erro);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [estado.sucesso, estado.clienteId]);
+  }, [estado.sucesso, estado.clienteId, estado.erro]);
 
   const formulario = (
       <form ref={formRef} action={formAction} className="grid grid-cols-2 gap-3 text-sm">

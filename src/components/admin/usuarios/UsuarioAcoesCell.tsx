@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { alternarStatusUsuario, reenviarConviteUsuario } from "@/app/app/usuarios/actions";
 import { Button } from "@/components/ui/button";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 
 // Redesenho de Usuários — ação rápida embutida na linha da listagem:
 // reaproveita alternarStatusUsuario (mesmas proteções de
@@ -36,11 +37,13 @@ export function UsuarioAcoesCell({
 }) {
   const acao = alternarStatusUsuario.bind(null, membershipId, !ativo);
   const [estado, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);
+  useActionToast(estado, ativo ? "Usuário desativado." : "Usuário ativado.");
   const reenviar = reenviarConviteUsuario.bind(null, membershipId);
   const [estadoConvite, acaoConvite, reenviando] = useActionState(
     reenviar,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoConvite, "Convite reenviado.");
 
   if (ehVoceMesmo) {
     return <span className="text-xs text-muted-foreground">Você</span>;

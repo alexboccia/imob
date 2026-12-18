@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { assumirContato, atribuirContato } from "@/app/app/clientes/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -57,6 +58,7 @@ export function PosseContato({
 }) {
   const assumir = assumirContato.bind(null, personId);
   const [estadoAssumir, formAssumir, assumindo] = useActionState(assumir, ESTADO_INICIAL_ACAO);
+  useActionToast(estadoAssumir, "Contato assumido.");
 
   const [aberto, setAberto] = useState(false);
   const atribuir = atribuirContato.bind(null, personId);
@@ -64,6 +66,7 @@ export function PosseContato({
     atribuir,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoAtribuir, "Contato atribuído.");
 
   const conteudoResponsavel = responsavel ? (
     <span className="min-w-0 text-xs text-muted-foreground">

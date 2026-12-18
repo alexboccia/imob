@@ -6,6 +6,7 @@ import Image from "next/image";
 import { Building2 } from "lucide-react";
 import { criarInteressePessoa } from "@/app/app/clientes/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { ESTAGIO_INTERESSE_LABEL } from "@/lib/property-interest-schema";
 import { formatarPreco } from "@/lib/format";
 import { obterProximaAcaoComercial } from "@/lib/proxima-acao-comercial";
@@ -71,7 +72,8 @@ export function RecomendacaoImovelItem({
     ? obterProximaAcaoComercial(recomendacao.existingInterest.stage, "AVAILABLE")
     : null;
   const acao = criarInteressePessoa.bind(null, pessoaId);
-  const [, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);
+  const [estado, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);
+  useActionToast(estado);
 
   // Sem nenhum soft criterion avaliado, o score interno é 100 por
   // convenção (ausência de sinal negativo, não confirmação real) — a UI

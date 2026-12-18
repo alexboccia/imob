@@ -3,6 +3,7 @@
 import { useActionState, useId, useState } from "react";
 import { concluirAgendamentoVisita } from "@/app/app/agendamentos/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { CAMPO_AGENDAR_PROXIMO } from "@/lib/registro-atendimento";
 import {
   RESULTADOS_VISITA,
@@ -52,6 +53,7 @@ export function RegistrarResultadoVisita({
   const [agendarProximo, setAgendarProximo] = useState(false);
   const acao = concluirAgendamentoVisita.bind(null, atividadeId);
   const [estado, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);
+  useActionToast(estado, "Resultado registrado.");
 
   const idObservacao = useId();
   const idProximo = useId();

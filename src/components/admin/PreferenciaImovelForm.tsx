@@ -5,6 +5,7 @@ import { SlidersHorizontal } from "lucide-react";
 import type { PropertyPurpose } from "@/generated/prisma/client";
 import { salvarPreferenciaPessoa } from "@/app/app/clientes/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { SeletorCaracteristicas } from "@/components/admin/SeletorCaracteristicas";
 import { SeletorTags } from "@/components/admin/SeletorTags";
 import { CampoMoeda } from "@/components/admin/CampoMoeda";
@@ -70,6 +71,7 @@ export function PreferenciaImovelForm({
   const [mostrarFormulario, setMostrarFormulario] = useState(existe);
   const acao = salvarPreferenciaPessoa.bind(null, pessoaId);
   const [estado, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);
+  useActionToast(estado, "Preferência salva.");
   const v = valoresIniciais;
 
   // Fase 101 — achado: minPrice/maxPrice são UM campo só, reaproveitado

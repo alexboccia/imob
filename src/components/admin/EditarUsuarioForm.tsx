@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { atualizarUsuario } from "@/app/app/usuarios/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { CardIdentificacaoUsuario } from "@/components/admin/usuarios/CardIdentificacaoUsuario";
 import { CardContatoOperacional } from "@/components/admin/usuarios/CardContatoOperacional";
 import { CardPerfilPublico } from "@/components/admin/perfil-publico/CardPerfilPublico";
@@ -53,6 +54,7 @@ export function EditarUsuarioForm({
     atualizarComId,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estado, "Usuário atualizado.");
 
   return (
     <form action={formAction} className="space-y-4">

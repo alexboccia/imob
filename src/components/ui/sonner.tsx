@@ -39,6 +39,14 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast: "cn-toast",
+          // Sucesso em cor de destaque (verde) — antes, todos os tipos
+          // usavam o mesmo fundo neutro do popover, só diferindo pelo
+          // ícone; ação salva/excluída/alterada agora se destaca
+          // visualmente. Erro/aviso/info seguem o padrão neutro já usado
+          // no resto do design system para esses estados (ver Alert
+          // variant="destructive": bg-card + text-destructive, nunca
+          // preenchimento sólido).
+          success: "!bg-success !text-success-foreground !border-success",
         },
       }}
       {...props}

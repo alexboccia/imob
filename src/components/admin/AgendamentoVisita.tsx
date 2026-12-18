@@ -8,6 +8,7 @@ import {
   atualizarObservacaoAgendamentoVisita,
 } from "@/app/app/agendamentos/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
+import { useActionToast } from "@/lib/use-action-toast";
 import { formatarDataHoraNoFuso, paraDatetimeLocalNoFuso, rotuloFuso } from "@/lib/fuso-horario";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -78,6 +79,7 @@ function CriarVisitaForm({
   const [aberto, setAberto] = useState(false);
   const acao = criarAgendamentoVisita.bind(null, propertyInterestId);
   const [estado, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);
+  useActionToast(estado, "Visita agendada.");
   const dataId = useId();
   const notesId = useId();
 
@@ -153,18 +155,21 @@ function VisitaAgendadaCard({
     remarcarAcao,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoRemarcar, "Visita remarcada.");
 
   const cancelarAcao = cancelarAgendamentoVisita.bind(null, atividade.id);
   const [estadoCancelar, formActionCancelar, pendenteCancelar] = useActionState(
     cancelarAcao,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoCancelar, "Visita cancelada.");
 
   const observacaoAcao = atualizarObservacaoAgendamentoVisita.bind(null, atividade.id);
   const [estadoObservacao, formActionObservacao, pendenteObservacao] = useActionState(
     observacaoAcao,
     ESTADO_INICIAL_ACAO
   );
+  useActionToast(estadoObservacao, "Observação atualizada.");
 
   const dataId = useId();
   const notesId = useId();
