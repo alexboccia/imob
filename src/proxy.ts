@@ -6,6 +6,14 @@ import { normalizarHostname, hostnameReservado, hostnameInstitucional } from "@/
 import { resolverOrgSlugPorHostname } from "@/lib/platform/organization-domain";
 import { decidirRotaInstitucional } from "@/lib/platform/institucional-routing";
 import { resolverRedirectDominioBruto } from "@/lib/platform/redirect-dominio-bruto";
+import { origemConfiavel } from "@/lib/platform/origem-confiavel";
+
+// Fase 143 — ver origem-confiavel.ts. req.nextUrl.origin NUNCA é
+// confiável aqui dentro: só serve como fallback defensivo, nunca como
+// fonte primária, pros 4 redirects absolutos deste arquivo.
+function origemDoMiddleware(req: NextRequest): string {
+  return origemConfiavel(req.headers.get("host"), req.nextUrl.protocol, req.nextUrl.origin);
+}
 
 // Next.js só permite um arquivo de middleware — as duas áreas (/app,
 // identidade de OrganizationMember; /platform, identidade de
@@ -31,7 +39,7 @@ const appMiddleware = authApp((req) => {
     caminho.startsWith("/app/redefinir-senha/");
 
   if (!isLoggedIn && !isLoginPage && !isPublicaDeAcesso) {
-    const loginUrl = new URL("/app/login", req.nextUrl.origin);
+    const loginUrl = new URL("/app/login", origemDoMiddleware(req));
     return NextResponse.redirect(loginUrl);
   }
 
@@ -42,7 +50,7 @@ const appMiddleware = authApp((req) => {
   // criaria o comportamento contraditório de mandar a pessoa para
   // dentro justamente quando ela quer trocar a chave.
   if (isLoggedIn && isLoginPage) {
-    return NextResponse.redirect(new URL("/app", req.nextUrl.origin));
+    return NextResponse.redirect(new URL("/app", origemDoMiddleware(req)));
   }
 
   return NextResponse.next();
@@ -60,12 +68,12 @@ const platformMiddleware = authPlatform((req) => {
     caminho.startsWith("/platform/redefinir-senha/");
 
   if (!isLoggedIn && !isLoginPage && !isPublicaDeAcesso) {
-    const loginUrl = new URL("/platform/login", req.nextUrl.origin);
+    const loginUrl = new URL("/platform/login", origemDoMiddleware(req));
     return NextResponse.redirect(loginUrl);
   }
 
   if (isLoggedIn && isLoginPage) {
-    return NextResponse.redirect(new URL("/platform", req.nextUrl.origin));
+    return NextResponse.redirect(new URL("/platform", origemDoMiddleware(req)));
   }
 
   return NextResponse.next();
