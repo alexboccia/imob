@@ -315,3 +315,76 @@ hipotética), corrigida de forma estrutural (vale para qualquer organização
 com domínio verificado, não só Demo), sem enfraquecer nenhuma proteção
 existente, com testes novos e suíte completa passando, build de produção
 limpo.
+
+## 11. Achado adicional durante a homologação — Fase 141 pode não estar ativa em produção
+
+Durante os testes de fumaça desta fase (seção 5), ao validar que o
+domínio bruto da DO continua redirecionando para o canônico (feature já
+entregue na Fase 141, `resolverRedirectDominioBruto`), a evidência em
+produção não bateu com o esperado:
+
+```
+$ curl -s -D - -o /dev/null https://imob-f4vb3.ondigitalocean.app/app/clientes
+HTTP/2 307
+location: https://imob-f4vb3.ondigitalocean.app/app/login   ← deveria ser 308 pro domínio canônico
+
+$ curl -s -D - -o /dev/null https://imob-f4vb3.ondigitalocean.app/
+HTTP/2 200   ← deveria ser 308 pro domínio canônico
+```
+
+Reproduzindo o **mesmo cenário localmente**, com `NEXT_PUBLIC_SITE_URL`
+explicitamente definido no ambiente (`NEXT_PUBLIC_SITE_URL=https://demo.syntaks.com.br
+npm run dev`) e o mesmo header `Host: imob-f4vb3.ondigitalocean.app`, o
+redirect **funciona perfeitamente**:
+
+```
+HTTP/1.1 308 Permanent Redirect
+location: https://demo.syntaks.com.br/app/clientes
+```
+
+Isso descarta bug de lógica — `resolverRedirectDominioBruto` está correto
+e totalmente coberto por testes (7/7 em
+`redirect-dominio-bruto.test.ts`). A hipótese restante, que **não foi
+possível confirmar sem acesso ao painel da DigitalOcean** (`doctl` não
+está autenticado nesta sessão — `doctl account get` retorna "access
+token is required"), é que a variável `NEXT_PUBLIC_SITE_URL` configurada
+no app da DO não está disponível (ou está vazia/incorreta) no momento do
+**build** — variáveis `NEXT_PUBLIC_*` são embutidas de forma estática no
+bundle durante `next build`, então precisam estar marcadas com escopo que
+inclua **Build Time** no painel da DO, não só **Run Time** (ver exemplo
+real desse campo de escopo em `docs/operations/deployment-runbook.md`,
+seção do Job de migration).
+
+Duas tentativas de confirmar isso por uma superfície pública observável
+(sem precisar de login) **não foram conclusivas**, porque ambas as rotas
+checadas (`sitemap.xml`, `robots.txt`) resolvem o domínio a partir do
+próprio Host da requisição via `OrganizationDomain` (correção AU da Fase
+P.10) — `demo.syntaks.com.br` já está cadastrado como domínio customizado
+ACTIVE, então essas duas rotas **nunca chegam a usar
+`NEXT_PUBLIC_SITE_URL`** para este host específico, mascarando o problema.
+
+**Isto é potencialmente mais sério do que o redirect do domínio bruto em
+si**: `src/lib/site-url.ts` (`getSiteUrl`) é a mesma função usada para
+montar os links de **recuperação de senha, convite de usuário e cadastro
+self-service** (`src/lib/acesso-token.ts`) — se `NEXT_PUBLIC_SITE_URL`
+estiver realmente ausente/incorreta no build de produção, esses e-mails
+podem estar saindo com `http://localhost:3000/...` em vez do domínio
+real. **Não foi possível confirmar isto com segurança nesta fase** sem
+disparar um e-mail de verdade para um usuário real ou logar com
+credenciais reais em produção (a segunda tentativa foi bloqueada pelo
+classificador de modo automático, mesma limitação já registrada na seção
+9/pendências).
+
+**Pedido direto ao proprietário**: no painel da DigitalOcean, no
+componente de serviço web desta app → Settings → App-Level Environment
+Variables (ou do componente, se estiver lá), confirme:
+
+1. `NEXT_PUBLIC_SITE_URL` existe e seu valor é exatamente
+   `https://demo.syntaks.com.br`.
+2. O **Scope** dela inclui **Build Time** (não só Run Time) — sem isso,
+   o valor nunca chega ao bundle compilado, mesmo estando correto em
+   runtime.
+
+Se o Scope estiver errado, corrigir e disparar um novo deploy resolve
+tanto este achado quanto, possivelmente, o próprio redirect do domínio
+bruto desta seção — sem precisar de nenhuma alteração de código adicional.
