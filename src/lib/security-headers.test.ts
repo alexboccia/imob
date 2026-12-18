@@ -49,6 +49,29 @@ describe("cabeçalhos sempre presentes", () => {
   });
 });
 
+describe("liberação do Google Tag Manager / GA4 (Fase 142)", () => {
+  test("script-src só libera o domínio exato do GTM — sem curinga", () => {
+    const scriptSrc = csp(construirHeadersSeguranca())
+      .split("; ")
+      .find((d) => d.startsWith("script-src"))!;
+    expect(scriptSrc).toContain("https://www.googletagmanager.com");
+    expect(scriptSrc).not.toContain("*.googletagmanager.com");
+    expect(scriptSrc).not.toContain("google-analytics");
+  });
+
+  test("connect-src libera GTM e GA4 — curinga só em *.google-analytics.com (endpoints regionais)", () => {
+    const connectSrc = csp(construirHeadersSeguranca())
+      .split("; ")
+      .find((d) => d.startsWith("connect-src"))!;
+    expect(connectSrc).toContain("https://www.googletagmanager.com");
+    expect(connectSrc).toContain("https://www.google-analytics.com");
+    expect(connectSrc).toContain("https://*.google-analytics.com");
+    expect(connectSrc).toContain("https://analytics.google.com");
+    // Nenhum outro curinga de domínio Google além do documentado acima.
+    expect(connectSrc.match(/\*\.[\w.-]*google[\w.-]*/g)).toEqual(["*.google-analytics.com"]);
+  });
+});
+
 describe("produção", () => {
   test("script-src NÃO libera unsafe-eval", () => {
     vi.stubEnv("NODE_ENV", "production");

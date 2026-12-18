@@ -13,6 +13,35 @@
 //   - *.sentry.io / *.ingest.*.sentry.io → connect-src: eventos de erro
 //   - www.google.com             → frame-src: mapa embarcado na página do imóvel
 //   - www.youtube.com, player.vimeo.com → frame-src: vídeo do imóvel (link de embed)
+//   - www.googletagmanager.com   → script-src/connect-src: contêiner GTM do
+//     site institucional (GoogleTagManager.tsx) — confirmado por teste real
+//     que SEM isso o navegador bloqueia o próprio gtm.js por CSP (o script
+//     ficava no DOM mas a requisição nunca completava).
+//   - www.google-analytics.com, analytics.google.com → connect-src: hits do
+//     GA4 publicado dentro do contêiner (confirmado por requisição de rede
+//     real, não só por configuração — ver docs/tecnico/fase-142-google-tag-
+//     manager/). *.google-analytics.com usa curinga de propósito: o GA4
+//     distribui a coleta entre subdomínios regionais (ex: region1.google-
+//     analytics.com) que não têm uma lista pública fechada e finita de
+//     nomes — restringir ao host exato observado num único teste local
+//     quebraria para visitantes servidos por outra região, sem ganho real
+//     de segurança (o domínio-pai já é do próprio Google).
+//
+//   Avaliado (Fase 142) se dava pra restringir estes 3 domínios SÓ ao host
+//   institucional (CSP por host, não por path) via src/proxy.ts, em vez de
+//   liberar no site inteiro: descartado por risco, não por impossibilidade
+//   — não há garantia, sem testar contra produção de verdade, de que um
+//   header CSP setado no response do middleware substitui (em vez de
+//   SOMAR a) o que next.config.ts `headers()` aplica depois por cima;
+//   enviar duas CSPs com valores diferentes pro MESMO header soma como
+//   interseção (a mais restritiva vence) nos navegadores, o que arrisca
+//   reintroduzir silenciosamente o próprio bug que esta mudança corrige
+//   (GTM bloqueado) sem nenhum teste automatizado detectando — pior do que
+//   manter a liberação site-wide, hoje comprovadamente dormente fora de
+//   institucional/layout.tsx (nenhum outro componente importa
+//   GoogleTagManager; confirmado tanto por grep quanto por teste real
+//   visitando /app/login e /platform/login: zero requisição ao Google,
+//   zero <script id="gtm-script"> no DOM).
 
 type ImagemHost = { protocol: "https"; hostname: string };
 
@@ -44,7 +73,12 @@ function construirCsp(producao: boolean): string {
     // seria nonce via proxy.ts, não feito aqui (força dynamic rendering
     // em tudo). 'unsafe-eval' só fora de produção — modo dev do React usa
     // eval() pra reconstruir stack trace; nunca em produção.
-    "script-src": producao ? ["'self'", "'unsafe-inline'"] : ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+    "script-src": [
+      "'self'",
+      "'unsafe-inline'",
+      ...(producao ? [] : ["'unsafe-eval'"]),
+      "https://www.googletagmanager.com",
+    ],
     // Mesma lógica, mais inevitável ainda: `style={{...}}` (React inline
     // style attribute) aparece em vários componentes com valor dinâmico
     // (ex: MapaLocalizacao, global-error.tsx) — não dá pra virar classe
@@ -61,6 +95,10 @@ function construirCsp(producao: boolean): string {
       "https://*.ingest.sentry.io",
       "https://*.ingest.us.sentry.io",
       "https://*.ingest.de.sentry.io",
+      "https://www.googletagmanager.com",
+      "https://www.google-analytics.com",
+      "https://*.google-analytics.com",
+      "https://analytics.google.com",
     ],
     "frame-src": ["https://www.google.com", "https://www.youtube.com", "https://player.vimeo.com"],
     "object-src": ["'none'"],

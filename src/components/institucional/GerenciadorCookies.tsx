@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BannerCookies } from "./BannerCookies";
 import { ModalPreferenciasCookies } from "./ModalPreferenciasCookies";
 import { EVENTO_ABRIR_PREFERENCIAS } from "@/lib/cookie-consent-store";
+import { pushConsentDefault } from "@/lib/analytics-consent-mode";
 
 // Montado uma única vez em institucional/layout.tsx — nunca em
 // /app/layout.tsx nem /platform (o pedido restringe isto ao site
@@ -15,6 +16,16 @@ import { EVENTO_ABRIR_PREFERENCIAS } from "@/lib/cookie-consent-store";
 // não têm um ancestral comum fácil de instrumentar.
 export function GerenciadorCookies() {
   const [modalAberto, setModalAberto] = useState(false);
+
+  // Consent Mode v2: sinaliza "tudo negado" incondicionalmente, assim
+  // que o site carrega — antes de qualquer decisão do visitante e
+  // independente dela. Isso nunca carrega script nenhum nem envia
+  // requisição nenhuma por si só (é só uma entrada no dataLayer); existe
+  // como segunda camada de proteção para o caso de o GoogleTagManager
+  // algum dia montar antes da hora por um bug de regressão.
+  useEffect(() => {
+    pushConsentDefault();
+  }, []);
 
   useEffect(() => {
     const abrir = () => setModalAberto(true);

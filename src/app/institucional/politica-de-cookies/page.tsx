@@ -28,10 +28,16 @@ const P = "mt-3 leading-relaxed text-slate-600";
 const UL = "mt-3 list-disc space-y-1.5 pl-5 leading-relaxed text-slate-600";
 
 // Inventário técnico (pedido, seção 4) — só tecnologias CONFIRMADAS por
-// leitura de código nesta mesma sessão (src/instrumentation-client.ts,
-// src/lib/sentry-options.ts, src/lib/cookie-consent.ts). Nenhuma linha
-// aqui é hipotética; o Google Analytics aparece marcado como PREVISTO/
-// INATIVO, nunca como se já estivesse coletando algo.
+// leitura de código (src/instrumentation-client.ts, src/lib/sentry-
+// options.ts, src/lib/cookie-consent.ts, src/components/institucional/
+// GoogleTagManager.tsx) e, para o GTM/GA4, por requisição de rede real
+// capturada em teste (ver docs/tecnico/fase-142-google-tag-manager/).
+// O Google Tag Manager em si NÃO é um cookie — é o mecanismo que
+// carrega, de forma controlada pelo consentimento, a tag que de fato
+// grava cookie (o GA4). Prazos de retenção da propriedade GA4 (dados de
+// evento/usuário no servidor do Google, distinto da validade do cookie
+// no navegador) não são confirmáveis por este código — dependem do
+// painel administrativo do Google Analytics.
 const INVENTARIO = [
   {
     nome: "Preferências de cookies",
@@ -50,12 +56,20 @@ const INVENTARIO = [
     duracao: "Não aplicável (não utiliza cookie)",
   },
   {
+    nome: "Google Tag Manager",
+    fornecedor: "Google LLC",
+    finalidade: "Carregar a tag do Google Analytics 4 somente após consentimento analítico",
+    categoria: "Analítico — carregado somente após consentimento",
+    armazenamento: "Não aplicável — o Tag Manager em si não grava cookie",
+    duracao: "Não aplicável",
+  },
+  {
     nome: "Google Analytics 4",
     fornecedor: "Google LLC",
     finalidade: "Compreender a navegação e o desempenho do site institucional",
-    categoria: "Analítico — previsto para implementação futura, inativo",
-    armazenamento: "Cookie (quando implementado)",
-    duracao: "A definir quando implementado",
+    categoria: "Analítico",
+    armazenamento: "Cookie (_ga, _ga_*)",
+    duracao: "Definida pelo Google; consulte o painel do Google Analytics para o valor vigente",
   },
 ] as const;
 
@@ -145,21 +159,29 @@ export default function PoliticaDeCookiesPage() {
 
           <h3 className={H3}>4.2. Cookies analíticos</h3>
           <p className={P}>
-            Os cookies analíticos permitem compreender como os visitantes utilizam um site,
-            identificar oportunidades de melhoria e avaliar o desempenho de seus conteúdos.
-          </p>
-          <p className={P}>A Syntaks poderá utilizar o Google Analytics 4 para essa finalidade.</p>
-          <p className={P}>
-            Quando essa ferramenta for implementada, sua ativação dependerá da autorização prévia
-            do visitante.
+            A Syntaks utiliza o Google Analytics 4 para compreender como os visitantes interagem
+            com o site institucional, avaliar seu desempenho e identificar oportunidades de
+            melhoria.
           </p>
           <p className={P}>
-            A recusa de cookies analíticos não impedirá o acesso aos conteúdos e recursos
-            essenciais do site.
+            A ferramenta é disponibilizada por meio do Google Tag Manager e somente é carregada
+            após a autorização expressa do visitante para a utilização de tecnologias analíticas.
           </p>
           <p className={P}>
-            Enquanto não houver integração analítica ativa, nenhum cookie do Google Analytics será
-            utilizado.
+            A coleta poderá incluir informações relacionadas às páginas visitadas, origem dos
+            acessos, dispositivos, navegadores e interações com os recursos do site.
+          </p>
+          <p className={P}>
+            A recusa de cookies analíticos não impede o acesso aos conteúdos e funcionalidades
+            essenciais.
+          </p>
+          <p className={P}>
+            O visitante poderá alterar ou revogar sua autorização a qualquer momento por meio da
+            opção &ldquo;Preferências de cookies&rdquo;, disponível no rodapé.
+          </p>
+          <p className={P}>
+            Após a revogação, a coleta analítica será interrompida e os cookies correspondentes
+            serão removidos quando tecnicamente possível.
           </p>
 
           <h3 className={H3}>4.3. Cookies funcionais e publicitários</h3>
@@ -231,8 +253,9 @@ export default function PoliticaDeCookiesPage() {
 
           <h2 className={H2}>6. Google Analytics</h2>
           <p className={P}>
-            Quando implementado, o Google Analytics será utilizado para compreender a navegação no
-            site institucional e identificar oportunidades de melhoria.
+            A Syntaks utiliza o Google Analytics 4, disponibilizado por meio do Google Tag
+            Manager, para compreender a navegação no site institucional e identificar
+            oportunidades de melhoria.
           </p>
           <p className={P}>As informações analisadas poderão incluir:</p>
           <ul className={UL}>
@@ -247,7 +270,11 @@ export default function PoliticaDeCookiesPage() {
             A Syntaks não deverá transmitir intencionalmente nomes, endereços de e-mail, números
             de telefone, documentos pessoais ou informações confidenciais ao Google Analytics.
           </p>
-          <p className={P}>A ferramenta permanecerá desativada enquanto não houver consentimento válido do visitante.</p>
+          <p className={P}>
+            A ferramenta só é carregada depois do consentimento válido do visitante para a
+            categoria analítica; a revogação interrompe a coleta e remove os cookies
+            correspondentes quando tecnicamente possível.
+          </p>
           <p className={P}>
             Informações adicionais sobre as práticas de privacidade do Google estão disponíveis
             em: https://policies.google.com/privacy?hl=pt-BR

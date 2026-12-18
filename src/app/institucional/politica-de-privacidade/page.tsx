@@ -189,11 +189,14 @@ export default function PoliticaDePrivacidadePage() {
             de navegação e avaliar o desempenho do site.
           </p>
           <p className={P}>
-            A Syntaks poderá utilizar ferramentas como o Google Analytics para essas finalidades.
+            A Syntaks utiliza o Google Analytics 4, disponibilizado por meio do Google Tag
+            Manager, para essa finalidade no site institucional. Essa ferramenta envolve o Google
+            LLC como fornecedor externo, o que pode implicar transferência internacional de dados
+            — ver seção 10.
           </p>
           <p className={P}>
-            Quando implementados, os cookies analíticos não essenciais serão ativados mediante
-            consentimento prévio do visitante.
+            Os cookies analíticos não essenciais só são ativados mediante consentimento prévio do
+            visitante, conforme detalhado na Política de Cookies.
           </p>
 
           <h3 className={H3}>8.3. Preferências de privacidade</h3>
