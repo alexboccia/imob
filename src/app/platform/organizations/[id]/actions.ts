@@ -8,7 +8,7 @@ import { PAPEIS_PLATAFORMA_TUDO, temPapelPlataforma } from "@/lib/platform/autho
 import { logPlatformActivity } from "@/lib/platform/audit";
 import { limiteEfetivoDoCatalogo, contarUsoAtual, hasModule } from "@/lib/entitlements";
 import { centavosDeReais, parseLimiteForm, FEATURES_EDITAVEIS_PLANO } from "@/lib/plan-schema";
-import { gerarTokenAcesso, hashToken, expiracaoConvite } from "@/lib/acesso-token";
+import { gerarTokenAcesso, hashToken, expiracaoConvite, linkConvite } from "@/lib/acesso-token";
 import { enviarEmailConviteOwner } from "@/lib/email";
 import { logger } from "@/lib/logger";
 import { type ActionState, erroAcessoNegado, erroGenerico, erroValidacao, sucesso } from "@/lib/action-result";
@@ -576,14 +576,13 @@ export async function reenviarConvite(
     metadata: emailAlterado ? { emailAnterior, emailNovo: novoEmail } : { email: novoEmail },
   });
 
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
-  const linkConvite = `${baseUrl}/app/convite/${token}`;
+  const link = linkConvite(token);
 
   const { enviado } = await enviarEmailConviteOwner({
     organizationId,
     para: novoEmail,
     nomeOrganizacao: organizacao.name,
-    linkConvite,
+    linkConvite: link,
   });
 
   revalidatePath(`/platform/organizations/${organizationId}`);
@@ -592,7 +591,7 @@ export async function reenviarConvite(
     return {
       success: true,
       message: "Convite atualizado, mas o e-mail não pôde ser enviado. Copie o link abaixo e envie manualmente.",
-      linkConvite,
+      linkConvite: link,
     };
   }
 

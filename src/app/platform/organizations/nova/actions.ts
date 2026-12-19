@@ -4,7 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requirePlatformOperator } from "@/lib/platform/auth";
 import { logPlatformActivity } from "@/lib/platform/audit";
-import { gerarTokenAcesso, hashToken, expiracaoConvite } from "@/lib/acesso-token";
+import { gerarTokenAcesso, hashToken, expiracaoConvite, linkConvite } from "@/lib/acesso-token";
 import { enviarEmailConviteOwner } from "@/lib/email";
 import { logger } from "@/lib/logger";
 import { type ActionState, erroGenerico, erroValidacao } from "@/lib/action-result";
@@ -124,8 +124,7 @@ export async function criarOrganization(
     metadata: { email: dados.responsavelEmail },
   });
 
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
-  const linkConvite = `${baseUrl}/app/convite/${token}`;
+  const link = linkConvite(token);
 
   // Diferente do e-mail de contato de lead (fail-soft, ninguém percebe se
   // falhar): aqui o resultado é tratado explicitamente — se o envio
@@ -135,7 +134,7 @@ export async function criarOrganization(
     organizationId,
     para: dados.responsavelEmail,
     nomeOrganizacao: dados.name,
-    linkConvite,
+    linkConvite: link,
   });
 
   if (!enviado) {
@@ -143,7 +142,7 @@ export async function criarOrganization(
       success: true,
       message:
         "Organização criada, mas o e-mail de convite não pôde ser enviado. Copie o link abaixo e envie manualmente.",
-      linkConvite,
+      linkConvite: link,
     };
   }
 
