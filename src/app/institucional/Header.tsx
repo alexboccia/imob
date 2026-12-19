@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { LinkAncora } from "@/components/institucional/LinkAncora";
+import { NavInstitucional } from "@/components/institucional/NavInstitucional";
 
 const LOGO_SYNTAKS = "/brand/syntaks-logo.png";
 
@@ -13,15 +13,10 @@ export function Header() {
           {/* eslint-disable-next-line @next/next/no-img-element -- logo estático de public/, fora do pipeline de otimização de imagem do next/image */}
           <img src={LOGO_SYNTAKS} alt="syntaks — software de gestão imobiliária" height={34} className="h-[34px] w-auto" />
         </Link>
-        <nav className="hidden items-center gap-7 text-sm font-semibold text-slate-600 sm:flex">
-          <LinkAncora href="/#funcionalidades" className="hover:text-[var(--syntaks-blue)]">Funcionalidades</LinkAncora>
-          <LinkAncora href="/#site-imobiliario" className="hover:text-[var(--syntaks-blue)]">Site imobiliário</LinkAncora>
-          <Link href="/planos" className="hover:text-[var(--syntaks-blue)]">Planos</Link>
-          <LinkAncora href="/#faq" className="hover:text-[var(--syntaks-blue)]">FAQ</LinkAncora>
-        </nav>
-        <LinkAncora href="/#demo" className={cn(buttonVariants())}>
+        <NavInstitucional />
+        <Link href="/#demo" className={cn(buttonVariants())}>
           Agendar demonstração
-        </LinkAncora>
+        </Link>
       </div>
     </header>
   );

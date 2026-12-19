@@ -7,7 +7,6 @@ import { agoraEmMs } from "@/lib/tempo";
 import { Header } from "./Header";
 import { Footer } from "./Footer";
 import { LeadForm } from "./LeadForm";
-import { LinkAncora } from "@/components/institucional/LinkAncora";
 
 const PROBLEMAS = [
   { titulo: "Informação espalhada", texto: "Cada corretor guarda contato de cliente no próprio celular — perdido quando ele sai." },
@@ -137,12 +136,12 @@ export default function InstitucionalPage() {
               imobiliário integrado e gerador de divulgação a partir de fotos reais.
             </p>
             <div className="mt-2 flex flex-wrap gap-3">
-              <LinkAncora href="/#demo" className={cn(buttonVariants({ size: "lg" }))}>
+              <Link href="/#demo" className={cn(buttonVariants({ size: "lg" }))}>
                 Agendar demonstração
-              </LinkAncora>
-              <LinkAncora href="/#funcionalidades" className={cn(buttonVariants({ size: "lg", variant: "outline" }))}>
+              </Link>
+              <Link href="/#funcionalidades" className={cn(buttonVariants({ size: "lg", variant: "outline" }))}>
                 Conhecer funcionalidades
-              </LinkAncora>
+              </Link>
             </div>
           </div>
           <div className="relative min-w-80 flex-1 pb-8 pr-6 pt-4">
@@ -193,7 +192,7 @@ export default function InstitucionalPage() {
       </section>
 
       {/* Funcionalidades (editorial alternado) */}
-      <section id="funcionalidades" className="bg-slate-50 py-18">
+      <section id="funcionalidades" className="scroll-mt-19 bg-slate-50 py-18">
         <div className="mx-auto max-w-6xl px-6">
           <div className="mb-12 max-w-xl">
             <span className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--syntaks-blue)" }}>
@@ -224,7 +223,7 @@ export default function InstitucionalPage() {
       </section>
 
       {/* Site imobiliário integrado */}
-      <section id="site-imobiliario" className="py-20 text-white" style={{ background: "var(--syntaks-navy)" }}>
+      <section id="site-imobiliario" className="scroll-mt-19 py-20 text-white" style={{ background: "var(--syntaks-navy)" }}>
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-12 px-6">
           <div className="min-w-80 flex-1 space-y-4">
             <span className="text-xs font-bold uppercase tracking-wider text-sky-300">Site imobiliário integrado</span>
@@ -245,7 +244,7 @@ export default function InstitucionalPage() {
       </section>
 
       {/* Como funciona */}
-      <section id="como-funciona" className="py-18">
+      <section id="como-funciona" className="scroll-mt-19 py-18">
         <div className="mx-auto max-w-6xl px-6">
           <div className="mb-10 max-w-xl">
             <span className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--syntaks-blue)" }}>
@@ -316,7 +315,7 @@ export default function InstitucionalPage() {
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="py-18">
+      <section id="faq" className="scroll-mt-19 py-18">
         <div className="mx-auto flex max-w-6xl flex-wrap gap-14 px-6">
           <div className="min-w-70 flex-1">
             <span className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--syntaks-blue)" }}>
@@ -336,7 +335,7 @@ export default function InstitucionalPage() {
       </section>
 
       {/* Demonstração (formulário) */}
-      <section id="demo" className="py-20">
+      <section id="demo" className="scroll-mt-19 py-20">
         <div className="mx-auto flex max-w-4xl flex-wrap gap-14 px-6">
           <div className="min-w-70 flex-1 space-y-3">
             <h2 className="text-3xl font-extrabold tracking-tight">Pronto para transformar a gestão da sua imobiliária?</h2>

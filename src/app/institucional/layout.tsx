@@ -83,6 +83,15 @@ export default function InstitucionalLayout({ children }: { children: React.Reac
         } as React.CSSProperties
       }
     >
+      {/* scroll-behavior fica só enquanto este layout está montado (ou seja,
+          só em rotas institucionais) — não existe forma de aplicar uma classe
+          à tag <html> a partir daqui (ela pertence ao RootLayout), mas uma
+          regra CSS também sai do DOM quando a <style> que a carrega
+          desmonta, então o escopo por tempo de vida funciona igual.
+          scroll-margin-top (scroll-mt-19 nas seções de page.tsx) cobre o
+          offset do header fixo — ver scroll-padding-top na doc oficial do
+          Link em node_modules/next/dist/docs/app/api-reference/components/link.md. */}
+      <style>{`@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }`}</style>
       {children}
       {/* Fora de /app e /platform de propósito — ver comentário em
           GerenciadorCookies.tsx. Banner/modal de cookies são só do site

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import { PreferenciasCookiesTrigger } from "@/components/institucional/PreferenciasCookiesTrigger";
-import { LinkAncora } from "@/components/institucional/LinkAncora";
 
 const LOGO_SYNTAKS = "/brand/syntaks-logo.png";
 
@@ -26,8 +25,8 @@ export function Footer() {
         <div className="flex flex-wrap gap-14 text-sm">
           <div className="space-y-2.5">
             <p className="font-bold">Produto</p>
-            <LinkAncora href="/#funcionalidades" className="block text-slate-600 hover:text-[var(--syntaks-blue)]">Funcionalidades</LinkAncora>
-            <LinkAncora href="/#site-imobiliario" className="block text-slate-600 hover:text-[var(--syntaks-blue)]">Site imobiliário</LinkAncora>
+            <Link href="/#funcionalidades" className="block text-slate-600 hover:text-[var(--syntaks-blue)]">Funcionalidades</Link>
+            <Link href="/#site-imobiliario" className="block text-slate-600 hover:text-[var(--syntaks-blue)]">Site imobiliário</Link>
             <Link href="/planos" className="block text-slate-600 hover:text-[var(--syntaks-blue)]">Planos</Link>
           </div>
           <div className="space-y-2.5">
