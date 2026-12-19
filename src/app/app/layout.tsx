@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { AdminMobileNav } from "@/components/admin/AdminMobileNav";
 import { AdminSidebarNav } from "@/components/admin/AdminSidebarNav";
+import { SidebarColapsavel } from "@/components/admin/SidebarColapsavel";
 import { BuscaGlobal } from "@/components/admin/BuscaGlobal";
 import type { ChaveIconeNav } from "@/components/admin/icones-nav";
 import { PAPEL_USUARIO_LABEL } from "@/lib/format";
@@ -230,8 +231,12 @@ export default async function AdminLayout({
           mesma pasta: ~136-151px de coluna real útil em 360-375px). Nesse
           intervalo, AdminMobileNav assume a navegação via header
           compacto + Sheet — desktop/tablet largo (>=768px) continua
-          exatamente como antes, sem nenhuma mudança visual. */}
-      <aside className="hidden md:flex min-w-0 w-56 border-r bg-gray-50 flex-col">
+          exatamente como antes, sem nenhuma mudança visual.
+
+          A alça de ocultar/expandir (SidebarColapsavel) só existe aqui,
+          desktop — o menu mobile já tem o próprio mecanismo de
+          abrir/fechar via Sheet, não precisa de outro. */}
+      <SidebarColapsavel>
         {/* O nome da imobiliária ATUAL no topo — antes havia só a
             palavra "Painel", que não dizia em qual tenant a pessoa
             estava. Com multi-org isso deixou de ser detalhe estético. */}
@@ -274,7 +279,7 @@ export default async function AdminLayout({
             </Button>
           </form>
         </div>
-      </aside>
+      </SidebarColapsavel>
       {/* min-w-0: sem isso, um flex item nunca encolhe abaixo da largura
           intrínseca do conteúdo — uma tabela larga "empurra" a página
           inteira em vez de rolar dentro do próprio overflow-x-auto (bug
