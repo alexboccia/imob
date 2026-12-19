@@ -7,6 +7,7 @@ import { agoraEmMs } from "@/lib/tempo";
 import { Header } from "./Header";
 import { Footer } from "./Footer";
 import { LeadForm } from "./LeadForm";
+import { LinkAncora } from "@/components/institucional/LinkAncora";
 
 const PROBLEMAS = [
   { titulo: "Informação espalhada", texto: "Cada corretor guarda contato de cliente no próprio celular — perdido quando ele sai." },
@@ -136,12 +137,12 @@ export default function InstitucionalPage() {
               imobiliário integrado e gerador de divulgação a partir de fotos reais.
             </p>
             <div className="mt-2 flex flex-wrap gap-3">
-              <Link href="/#demo" className={cn(buttonVariants({ size: "lg" }))}>
+              <LinkAncora href="/#demo" className={cn(buttonVariants({ size: "lg" }))}>
                 Agendar demonstração
-              </Link>
-              <Link href="/#funcionalidades" className={cn(buttonVariants({ size: "lg", variant: "outline" }))}>
+              </LinkAncora>
+              <LinkAncora href="/#funcionalidades" className={cn(buttonVariants({ size: "lg", variant: "outline" }))}>
                 Conhecer funcionalidades
-              </Link>
+              </LinkAncora>
             </div>
           </div>
           <div className="relative min-w-80 flex-1 pb-8 pr-6 pt-4">
