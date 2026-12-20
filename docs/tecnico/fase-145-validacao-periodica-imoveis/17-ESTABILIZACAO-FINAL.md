@@ -248,8 +248,9 @@ dono da conta):
 
 ## 6. Publicação desta estabilização
 
-Realizada (commit a ser registrado em `16-RELATORIO-FINAL.md`) — ver
-seção 7 abaixo para o que foi e não foi possível concluir.
+Commit `3f2b644e6b61327d86046ffd3641740e50f267f1`, enviado para
+`origin/main` (`da36cc1..3f2b644`). Ver seção 7 abaixo para o que foi e
+não foi possível concluir quanto à publicação EFETIVA na DigitalOcean.
 
 ## 7. Veredito atualizado
 
