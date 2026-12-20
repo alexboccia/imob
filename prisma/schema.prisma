@@ -2192,6 +2192,15 @@ model OrganizationSettings {
   // 7 ou 15 — únicos dois valores aceitos para o lembrete (diferente da
   // periodicidade, que é livre). Validado no mesmo arquivo acima.
   propertyValidationReminderDays Int @default(7)
+  // Quando a automação foi ligada pela ÚLTIMA vez (null = nunca, ou
+  // desligada de novo). Usado como piso de elegibilidade para imóveis
+  // NUNCA validados (ver dataReferenciaInicial em
+  // src/lib/validacao-imovel/elegibilidade.ts): sem isto, ativar a
+  // automação numa carteira antiga tornaria todo imóvel elegível no
+  // mesmo instante — exatamente o disparo em massa que o pedido pede
+  // para evitar. Setado pela action de configurações ao LIGAR a partir
+  // de um estado desligado; limpo ao desligar.
+  propertyValidationEnabledAt DateTime?
 
   updatedAt DateTime @updatedAt
 

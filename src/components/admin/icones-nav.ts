@@ -3,6 +3,7 @@ import {
   Building2,
   Calendar,
   ChartNoAxesCombined,
+  CalendarClock,
   ClipboardList,
   Contact,
   CreditCard,
@@ -48,7 +49,8 @@ export type ChaveIconeNav =
   | "configuracoes"
   | "assinatura"
   | "manutencao"
-  | "auditoria";
+  | "auditoria"
+  | "validacao-imoveis";
 
 export const ICONES_NAV: Record<ChaveIconeNav, LucideIcon> = {
   dashboard: LayoutDashboard,
@@ -73,4 +75,5 @@ export const ICONES_NAV: Record<ChaveIconeNav, LucideIcon> = {
   assinatura: CreditCard,
   manutencao: Wrench,
   auditoria: History,
+  "validacao-imoveis": CalendarClock,
 };

@@ -1058,8 +1058,14 @@ test.describe("Configurações — comissão", () => {
     const campo = page.getByLabel("Percentual padrão de comissão");
     await expect(campo).toBeVisible();
     await campo.fill("6");
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
-    await expect(page.getByText("Percentual padrão de comissão salvo.")).toBeVisible();
+    // Fase 145 — "Validação de imóveis" ganhou seu próprio botão
+    // "Salvar" na mesma página; escopado à seção de Comissão (via o
+    // <form> que contém o próprio campo) pra não casar os dois.
+    await page.locator("form", { has: campo }).getByRole("button", { name: "Salvar", exact: true }).click();
+    // Escopado a `main`: a mesma mensagem aparece DUAS vezes (o Alert
+    // inline do formulário e o toast de confirmação, useActionToast) —
+    // getByText sozinho vira ambíguo.
+    await expect(page.getByRole("main").getByText("Percentual padrão de comissão salvo.")).toBeVisible();
 
     await page.reload();
     await expect(page.getByLabel("Percentual padrão de comissão")).toHaveValue("6");
@@ -1077,9 +1083,10 @@ test.describe("Configurações — comissão", () => {
     // execuções desta suíte.
     await entrarComo(page, ORG_A);
     await page.goto("/app/configuracoes");
-    await page.getByLabel("Percentual padrão de comissão").fill("");
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
-    await expect(page.getByText("Percentual padrão de comissão salvo.")).toBeVisible();
+    const campoLimpeza = page.getByLabel("Percentual padrão de comissão");
+    await campoLimpeza.fill("");
+    await page.locator("form", { has: campoLimpeza }).getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(page.getByRole("main").getByText("Percentual padrão de comissão salvo.")).toBeVisible();
   });
 
   test("valor inválido (zero) é recusado, com mensagem específica", async ({ page }) => {
@@ -1088,7 +1095,7 @@ test.describe("Configurações — comissão", () => {
 
     const campo = page.getByLabel("Percentual padrão de comissão");
     await campo.fill("0");
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
-    await expect(page.getByText(/precisa ser maior que zero/)).toBeVisible();
+    await page.locator("form", { has: campo }).getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(page.getByRole("main").getByText(/precisa ser maior que zero/)).toBeVisible();
   });
 });

@@ -13,10 +13,20 @@ export const STATUS_CONCLUIDOS = new Set(["CONFIRMADO", "ATUALIZADO"] as const);
 
 // Status que IMPEDEM um novo envio enquanto durarem (já existe uma
 // solicitação em curso para aquele imóvel).
+//
+// FALHA_ENVIO entra aqui de propósito, mesmo não sendo um estado "em
+// aberto" no sentido comum: sem isto, a automação periódica (Fase
+// 145-D) recriaria um lote NOVO a cada execução enquanto o provedor de
+// e-mail estivesse fora do ar — exatamente o "disparo repetido sem
+// controle" que o pedido pede para evitar. Uma falha de envio HOJE só
+// é desfeita por uma ação manual (ex.: cancelar a solicitação e
+// solicitar de novo pela ficha do imóvel) — não existe ainda um botão
+// de "reenviar" dedicado (ver RELATORIO.md, pendências).
 export const STATUS_IMPEDEM_NOVO_ENVIO = new Set([
   "AGUARDANDO_ENVIO",
   "AGUARDANDO_PROPRIETARIO",
   "AGUARDANDO_ANALISE",
+  "FALHA_ENVIO",
 ] as const);
 
 /**

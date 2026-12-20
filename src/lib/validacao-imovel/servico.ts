@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { prisma } from "@/lib/prisma";
+import { prisma, prismaPlatform } from "@/lib/prisma";
 import { withOrganization } from "@/lib/tenant-context";
 import { logActivity } from "@/lib/activity-log";
 import {
@@ -9,7 +9,15 @@ import {
   urlPublicaValidacaoImovel,
 } from "@/lib/validacao-imovel/token";
 import { enviarEmailValidacaoImovel } from "@/lib/email";
-import { STATUS_IMPEDEM_NOVO_ENVIO } from "@/lib/validacao-imovel/elegibilidade";
+import { logger } from "@/lib/logger";
+import { PERIODICIDADE_PADRAO_DIAS } from "@/lib/validacao-imovel/configuracao";
+import {
+  STATUS_IMPEDEM_NOVO_ENVIO,
+  STATUS_CONCLUIDOS,
+  calcularProximaElegibilidade,
+  dataReferenciaInicial,
+  elegivelParaValidacao,
+} from "@/lib/validacao-imovel/elegibilidade";
 
 // =======================================================================
 // Solicitação MANUAL de validação (Fase 145-B)
@@ -179,73 +187,439 @@ export async function solicitarValidacaoManual(opcoes: {
 
     const todosOsImoveis = [imovel, ...outrosImoveis];
 
-    const token = gerarTokenValidacao();
-    const resultado = await prisma.$transaction(async (tx) => {
-      const batch = await tx.propertyValidationBatch.create({
-        data: {
-          organizationId: opcoes.organizationId,
-          ownerId: proprietario.id,
-          origin: "MANUAL",
-          tokenHash: hashTokenValidacao(token),
-          expiresAt: expiracaoValidacao(),
-        },
-      });
-
-      await tx.propertyValidationRequest.createMany({
-        data: todosOsImoveis.map((item) => ({
-          organizationId: opcoes.organizationId,
-          batchId: batch.id,
-          propertyId: item.id,
-          responsibleMemberId: item.responsibleMemberId,
-          status: "AGUARDANDO_ENVIO",
-          snapshotDados: montarSnapshot(item),
-        })),
-      });
-
-      await logActivity(
-        {
-          organizationId: opcoes.organizationId,
-          userId: opcoes.actorUserId,
-          entity: "PropertyValidationBatch",
-          entityId: batch.id,
-          action: "solicitado_manual",
-          payload: { propertyId: imovel.id, totalImoveis: todosOsImoveis.length },
-        },
-        tx
-      );
-
-      return batch;
-    });
-
-    const link = await urlPublicaValidacaoImovel({
+    const batchId = await criarLoteEEnviar({
       organizationId: opcoes.organizationId,
       orgSlug: organization.slug,
-      token,
-    });
-    const envio = await enviarEmailValidacaoImovel({
-      organizationId: opcoes.organizationId,
-      para: proprietario.email,
-      nomeProprietario: proprietario.name,
-      quantidadeImoveis: todosOsImoveis.length,
-      link,
+      origin: "MANUAL",
+      actorUserId: opcoes.actorUserId,
+      proprietario: { id: proprietario.id, name: proprietario.name, email: proprietario.email },
+      imoveis: todosOsImoveis,
     });
 
-    if (envio.enviado) {
-      await prisma.propertyValidationBatch.updateMany({
-        where: { id: resultado.id, organizationId: opcoes.organizationId },
-        data: { sentAt: new Date() },
+    return { ok: true, batchId, imoveisIncluidos: todosOsImoveis.length };
+  });
+}
+
+type ImovelParaLote = {
+  id: string;
+  responsibleMemberId: string | null;
+} & Record<string, unknown>;
+
+/**
+ * O NÚCLEO compartilhado entre a solicitação MANUAL e a AUTOMÁTICA
+ * (Fase 145-D): cria o lote + uma linha por imóvel + registra a
+ * auditoria numa transação, depois envia o e-mail e reflete o
+ * resultado real do envio no status (nunca finge que enviou — ver
+ * enviarEmailValidacaoImovel, que já recusa e-mail real pra Demo).
+ */
+async function criarLoteEEnviar(opcoes: {
+  organizationId: string;
+  orgSlug: string;
+  origin: "MANUAL" | "AUTOMATIC";
+  actorUserId: string | null;
+  proprietario: { id: string; name: string; email: string };
+  imoveis: ImovelParaLote[];
+}): Promise<string> {
+  const token = gerarTokenValidacao();
+  const batch = await prisma.$transaction(async (tx) => {
+    const batchCriado = await tx.propertyValidationBatch.create({
+      data: {
+        organizationId: opcoes.organizationId,
+        ownerId: opcoes.proprietario.id,
+        origin: opcoes.origin,
+        tokenHash: hashTokenValidacao(token),
+        expiresAt: expiracaoValidacao(),
+      },
+    });
+
+    await tx.propertyValidationRequest.createMany({
+      data: opcoes.imoveis.map((item) => ({
+        organizationId: opcoes.organizationId,
+        batchId: batchCriado.id,
+        propertyId: item.id,
+        responsibleMemberId: item.responsibleMemberId,
+        status: "AGUARDANDO_ENVIO",
+        snapshotDados: montarSnapshot(item),
+      })),
+    });
+
+    await logActivity(
+      {
+        organizationId: opcoes.organizationId,
+        userId: opcoes.actorUserId,
+        entity: "PropertyValidationBatch",
+        entityId: batchCriado.id,
+        action: opcoes.origin === "MANUAL" ? "solicitado_manual" : "solicitado_automatico",
+        payload: { totalImoveis: opcoes.imoveis.length },
+      },
+      tx
+    );
+
+    return batchCriado;
+  });
+
+  const link = await urlPublicaValidacaoImovel({
+    organizationId: opcoes.organizationId,
+    orgSlug: opcoes.orgSlug,
+    token,
+  });
+  const envio = await enviarEmailValidacaoImovel({
+    organizationId: opcoes.organizationId,
+    para: opcoes.proprietario.email,
+    nomeProprietario: opcoes.proprietario.name,
+    quantidadeImoveis: opcoes.imoveis.length,
+    link,
+  });
+
+  if (envio.enviado) {
+    await prisma.propertyValidationBatch.updateMany({
+      where: { id: batch.id, organizationId: opcoes.organizationId },
+      data: { sentAt: new Date() },
+    });
+    await prisma.propertyValidationRequest.updateMany({
+      where: { organizationId: opcoes.organizationId, batchId: batch.id },
+      data: { status: "AGUARDANDO_PROPRIETARIO" },
+    });
+  } else {
+    await prisma.propertyValidationRequest.updateMany({
+      where: { organizationId: opcoes.organizationId, batchId: batch.id },
+      data: { status: "FALHA_ENVIO" },
+    });
+  }
+
+  return batch.id;
+}
+
+// =======================================================================
+// Automação periódica (Fase 145-D)
+// =======================================================================
+// Não existe infraestrutura de cron/worker neste projeto (ver
+// RELATORIO.md da Fase 145, seção 2) — o único "job" hoje é o pre-deploy
+// da DigitalOcean (scripts/migrate-deploy.ts), que roda a cada deploy,
+// nunca periodicamente. As funções abaixo são o PROCESSAMENTO em si,
+// pronto para ser chamado pela rota protegida
+// src/app/api/jobs/validacao-imoveis/route.ts — o disparo periódico de
+// verdade (quem chama essa rota a cada X horas) depende de UMA ação de
+// infraestrutura fora deste repositório: configurar um "Scheduled Job"
+// no painel da DigitalOcean App Platform (mesmo mecanismo que já roda o
+// Job de pre-deploy, só que do tipo agendado em vez de pre-deploy),
+// apontando para esta rota com o segredo de
+// VALIDACAO_IMOVEIS_CRON_SECRET no header. Não há como fazer essa parte
+// só com código — ver o pedido de intervenção no relatório final.
+
+// Status de Property considerados "ativos e elegíveis para anúncio" —
+// DRAFT (nunca publicado), SOLD/RENTED/INACTIVE (não é mais um anúncio
+// ativo) ficam de fora. Mesmo critério usado no site público para
+// decidir o que aparece na busca.
+const STATUS_ELEGIVEIS_PARA_ANUNCIO = ["AVAILABLE", "RESERVED"] as const;
+
+// Tetos de volume por execução — nenhuma organização processa mais que
+// isto por rodada (a próxima rodada pega o resto), e nenhuma execução
+// manda mais que isto de lembretes. Protege contra uma carteira enorme
+// virar um pico de centenas de e-mails de uma vez só.
+const MAX_IMOVEIS_POR_ORGANIZACAO_POR_EXECUCAO = 50;
+const MAX_LEMBRETES_POR_EXECUCAO = 200;
+
+export type ImovelElegivel = {
+  id: string;
+  ownerId: string;
+  responsibleMemberId: string | null;
+} & Record<string, unknown>;
+
+/**
+ * Imóveis de UMA organização elegíveis para uma NOVA solicitação
+ * automática agora. Pura leitura — quem decide criar o lote é
+ * `processarOrganizacaoAutomatica`.
+ */
+async function listarImoveisElegiveis(
+  organizationId: string,
+  agora: Date
+): Promise<ImovelElegivel[]> {
+  return withOrganization(organizationId, async () => {
+    const settings = await prisma.organizationSettings.findUnique({
+      where: { organizationId },
+      select: { propertyValidationIntervalDays: true, propertyValidationEnabledAt: true },
+    });
+    const periodicidadeDias = settings?.propertyValidationIntervalDays ?? PERIODICIDADE_PADRAO_DIAS;
+
+    const candidatos = await prisma.property.findMany({
+      where: {
+        organizationId,
+        archivedAt: null,
+        status: { in: [...STATUS_ELEGIVEIS_PARA_ANUNCIO] },
+        ownerId: { not: null },
+        owner: { email: { not: null } },
+        validationRequests: { none: { status: { in: [...STATUS_IMPEDEM_NOVO_ENVIO] } } },
+      },
+      select: {
+        id: true,
+        ownerId: true,
+        responsibleMemberId: true,
+        createdAt: true,
+        title: true,
+        purpose: true,
+        status: true,
+        price: true,
+        rentPrice: true,
+        condoFee: true,
+        propertyTax: true,
+        totalArea: true,
+        privateArea: true,
+        bedrooms: true,
+        suites: true,
+        bathrooms: true,
+        parkingSpots: true,
+        propertyFeatures: true,
+        validationRequests: {
+          where: { status: { in: [...STATUS_CONCLUIDOS] } },
+          orderBy: { reviewedAt: "desc" },
+          take: 1,
+          select: { reviewedAt: true },
+        },
+      },
+      take: MAX_IMOVEIS_POR_ORGANIZACAO_POR_EXECUCAO * 4, // folga antes do filtro de data, abaixo
+    });
+
+    const elegiveis = candidatos.filter((imovel) => {
+      const ultimaConcluida = imovel.validationRequests[0]?.reviewedAt ?? null;
+      const referencia = dataReferenciaInicial({
+        createdAt: imovel.createdAt,
+        automacaoAtivadaEm: settings?.propertyValidationEnabledAt ?? null,
       });
-      await prisma.propertyValidationRequest.updateMany({
-        where: { organizationId: opcoes.organizationId, batchId: resultado.id },
-        data: { status: "AGUARDANDO_PROPRIETARIO" },
+      const proxima = calcularProximaElegibilidade({
+        ultimaValidacaoConcluida: ultimaConcluida,
+        dataReferenciaInicial: referencia,
+        periodicidadeDias,
       });
-    } else {
-      await prisma.propertyValidationRequest.updateMany({
-        where: { organizationId: opcoes.organizationId, batchId: resultado.id },
-        data: { status: "FALHA_ENVIO" },
-      });
+      return elegivelParaValidacao({ proximaElegibilidade: proxima, agora });
+    });
+
+    return elegiveis
+      .slice(0, MAX_IMOVEIS_POR_ORGANIZACAO_POR_EXECUCAO)
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- descarta só o campo auxiliar de consulta
+      .map(({ validationRequests, ...resto }) => resto) as ImovelElegivel[];
+  });
+}
+
+export type ResultadoProcessamentoOrganizacao = {
+  organizationId: string;
+  lotesCriados: number;
+  imoveisIncluidos: number;
+  erro?: string;
+};
+
+/**
+ * Processa UMA organização: agrupa os imóveis elegíveis por
+ * proprietário e cria um lote automático por proprietário (mesmo
+ * agrupamento da solicitação manual). Erros de UM proprietário nunca
+ * derrubam os demais desta organização — cada lote é isolado em seu
+ * próprio try/catch, e a falha fica registrada no log, nunca silenciosa.
+ */
+async function processarOrganizacaoAutomatica(
+  organizationId: string,
+  agora: Date
+): Promise<ResultadoProcessamentoOrganizacao> {
+  const resultado: ResultadoProcessamentoOrganizacao = {
+    organizationId,
+    lotesCriados: 0,
+    imoveisIncluidos: 0,
+  };
+  try {
+    const elegiveis = await listarImoveisElegiveis(organizationId, agora);
+    if (elegiveis.length === 0) return resultado;
+
+    const organization = await prisma.organization.findUniqueOrThrow({
+      where: { id: organizationId },
+      select: { slug: true },
+    });
+
+    const porProprietario = new Map<string, ImovelElegivel[]>();
+    for (const imovel of elegiveis) {
+      const lista = porProprietario.get(imovel.ownerId) ?? [];
+      lista.push(imovel);
+      porProprietario.set(imovel.ownerId, lista);
     }
 
-    return { ok: true, batchId: resultado.id, imoveisIncluidos: todosOsImoveis.length };
+    for (const [ownerId, imoveisDoDono] of porProprietario) {
+      try {
+        const proprietario = await withOrganization(organizationId, () =>
+          prisma.person.findFirst({
+            where: { id: ownerId, organizationId },
+            select: { id: true, name: true, email: true },
+          })
+        );
+        if (!proprietario?.email) continue;
+
+        await criarLoteEEnviar({
+          organizationId,
+          orgSlug: organization.slug,
+          origin: "AUTOMATIC",
+          actorUserId: null,
+          proprietario: { id: proprietario.id, name: proprietario.name, email: proprietario.email },
+          imoveis: imoveisDoDono,
+        });
+        resultado.lotesCriados += 1;
+        resultado.imoveisIncluidos += imoveisDoDono.length;
+      } catch (erro) {
+        logger.error("Falha ao criar lote automático de validação para um proprietário", erro, {
+          modulo: "validacao-imovel",
+          organizationId,
+        });
+      }
+    }
+  } catch (erro) {
+    resultado.erro = erro instanceof Error ? erro.message : "Erro desconhecido";
+    logger.error("Falha ao processar validação automática de uma organização", erro, {
+      modulo: "validacao-imovel",
+      organizationId,
+    });
+  }
+  return resultado;
+}
+
+/**
+ * Ponto de entrada do job periódico — processa TODAS as organizações
+ * com a automação ativa. Nunca lança: cada organização é isolada (ver
+ * processarOrganizacaoAutomatica), e o resultado agregado é o que a
+ * rota da API devolve para monitoramento.
+ */
+export async function processarOrganizacoesComAutomacaoAtiva(
+  agora: Date = new Date()
+): Promise<ResultadoProcessamentoOrganizacao[]> {
+  // prismaPlatform (client SEM a guarda de tenant) só para ESTA varredura
+  // cross-tenant deliberada — "quais organizações têm a automação
+  // ligada" é, por natureza, uma pergunta sobre todas elas. Tudo que
+  // vem depois (listarImoveisElegiveis, criarLoteEEnviar) volta a usar
+  // `prisma` guardado, sempre com o organizationId de UMA organização
+  // por vez.
+  const organizacoes = await prismaPlatform.organizationSettings.findMany({
+    where: { propertyValidationEnabled: true },
+    select: { organizationId: true },
   });
+
+  const resultados: ResultadoProcessamentoOrganizacao[] = [];
+  for (const { organizationId } of organizacoes) {
+    resultados.push(await processarOrganizacaoAutomatica(organizationId, agora));
+  }
+  return resultados;
+}
+
+/**
+ * Lembretes — reenvia o MESMO e-mail (não um texto diferente) para
+ * lotes enviados há `propertyValidationReminderDays` dias que o
+ * proprietário ainda não respondeu (usedAt null) e que ainda não
+ * receberam lembrete nenhum (reminderSentAt null). Marca
+ * `reminderSentAt` SEMPRE que tenta, mesmo se o envio falhar — um
+ * provedor fora do ar não pode virar um reenvio infinito a cada
+ * execução do job.
+ *
+ * TOKEN ROTACIONADO: só o hash do token original foi persistido (de
+ * propósito, ver token.ts) — o bruto não existe mais em lugar nenhum
+ * depois do primeiro envio, então não há como reenviar o MESMO link.
+ * A solução é gerar um token NOVO para o lote existente (mesmo id,
+ * mesmo `expiresAt`, mesmas requests) e sobrescrever `tokenHash`: o
+ * link antigo (já entregue, possivelmente ainda na caixa de entrada)
+ * passa a responder "inválido" a partir daqui, e o lembrete carrega o
+ * único link que continua funcionando. Preferível a reenviar um link
+ * quebrado (token vazio) ou a nunca implementar o lembrete de verdade.
+ */
+export async function enviarLembretesPendentes(
+  agora: Date = new Date()
+): Promise<{ lembretesEnviados: number }> {
+  const organizacoes = await prismaPlatform.organizationSettings.findMany({
+    where: { propertyValidationEnabled: true, propertyValidationReminderEnabled: true },
+    select: { organizationId: true, propertyValidationReminderDays: true },
+  });
+
+  let lembretesEnviados = 0;
+  for (const org of organizacoes) {
+    if (lembretesEnviados >= MAX_LEMBRETES_POR_EXECUCAO) break;
+    const limiteSemResposta = new Date(
+      agora.getTime() - org.propertyValidationReminderDays * 24 * 60 * 60 * 1000
+    );
+
+    const lotesPendentes = await withOrganization(org.organizationId, () =>
+      prisma.propertyValidationBatch.findMany({
+        where: {
+          organizationId: org.organizationId,
+          usedAt: null,
+          reminderSentAt: null,
+          sentAt: { not: null, lte: limiteSemResposta },
+          expiresAt: { gt: agora },
+        },
+        take: MAX_LEMBRETES_POR_EXECUCAO - lembretesEnviados,
+        select: {
+          id: true,
+          ownerId: true,
+          owner: { select: { name: true, email: true } },
+          requests: { where: { status: "AGUARDANDO_PROPRIETARIO" }, select: { id: true } },
+        },
+      })
+    );
+
+    for (const lote of lotesPendentes) {
+      if (lote.requests.length === 0 || !lote.owner.email) {
+        await prisma.propertyValidationBatch.updateMany({
+          where: { id: lote.id, organizationId: org.organizationId },
+          data: { reminderSentAt: agora },
+        });
+        continue;
+      }
+      try {
+        // O lembrete reaproveita o MESMO template/assunto do e-mail
+        // original — não existe um segundo texto "isto é um lembrete"
+        // no pedido, e inventar um duplicaria a manutenção do template
+        // por um ganho que ninguém pediu.
+        const organization = await prisma.organization.findUniqueOrThrow({
+          where: { id: org.organizationId },
+          select: { slug: true },
+        });
+
+        const novoToken = gerarTokenValidacao();
+        await prisma.propertyValidationBatch.updateMany({
+          where: { id: lote.id, organizationId: org.organizationId },
+          data: { tokenHash: hashTokenValidacao(novoToken) },
+        });
+
+        await enviarEmailValidacaoImovel({
+          organizationId: org.organizationId,
+          para: lote.owner.email,
+          nomeProprietario: lote.owner.name,
+          quantidadeImoveis: lote.requests.length,
+          link: await urlPublicaValidacaoImovel({
+            organizationId: org.organizationId,
+            orgSlug: organization.slug,
+            token: novoToken,
+          }),
+        });
+      } finally {
+        await prisma.propertyValidationBatch.updateMany({
+          where: { id: lote.id, organizationId: org.organizationId },
+          data: { reminderSentAt: agora },
+        });
+        lembretesEnviados += 1;
+      }
+    }
+  }
+  return { lembretesEnviados };
+}
+
+/**
+ * Expira solicitações cujo lote já passou do prazo e o proprietário
+ * nunca respondeu. Não mexe no token (ele já fica inválido sozinho por
+ * `expiresAt`, ver verificarTokenValidacao) — só torna o estado visível
+ * na listagem administrativa, que é o ponto real do pedido ("Sem
+ * resposta ou expirados").
+ */
+export async function expirarSolicitacoesVencidas(
+  agora: Date = new Date()
+): Promise<{ expiradas: number }> {
+  const { count } = await prisma.propertyValidationRequest.updateMany({
+    where: {
+      status: "AGUARDANDO_PROPRIETARIO",
+      batch: { expiresAt: { lt: agora } },
+    },
+    data: { status: "EXPIRADO" },
+  });
+  return { expiradas: count };
 }

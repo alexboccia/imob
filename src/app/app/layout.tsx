@@ -62,6 +62,16 @@ const TODOS_NAV_LINKS: {
     grupo: "Gestão comercial",
   },
   { href: "/app/pipeline", label: "Pipeline", modulo: "pipeline", icone: "pipeline", grupo: "Gestão comercial" },
+  // Fase 145 — aprovação das respostas do proprietário à validação
+  // periódica de imóveis. Mesmo módulo "crm" do resto do grupo (é
+  // trabalho comercial de acompanhamento, não um catálogo).
+  {
+    href: "/app/validacao-imoveis",
+    label: "Validação de imóveis",
+    modulo: "crm",
+    icone: "validacao-imoveis",
+    grupo: "Gestão comercial",
+  },
 
   // CADASTROS E ORGANIZAÇÃO — catálogos por organização.
   {

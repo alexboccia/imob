@@ -14,6 +14,8 @@ import { buscarImoveisPrevia } from "@/lib/previa-identidade-data";
 import { IMAGEM_HERO_PADRAO } from "@/lib/site-config";
 import { prisma } from "@/lib/prisma";
 import { buscarComissaoPadrao } from "@/app/app/configuracoes/comissao-actions";
+import { buscarConfiguracaoValidacaoImoveis } from "@/app/app/configuracoes/validacao-imoveis-actions";
+import { ValidacaoImoveisConfiguracaoForm } from "@/components/admin/ValidacaoImoveisConfiguracaoForm";
 
 export default async function ConfiguracoesPage() {
   const organizationId = await requireOrganizationId();
@@ -48,6 +50,7 @@ export default async function ConfiguracoesPage() {
     imoveisPrevia,
     organizacao,
     comissaoPadrao,
+    configuracaoValidacaoImoveis,
   ] = await withOrganization(organizationId, () =>
     Promise.all([
       buscarConfiguracaoContato(organizationId),
@@ -72,6 +75,7 @@ export default async function ConfiguracoesPage() {
         select: { name: true },
       }),
       buscarComissaoPadrao(organizationId),
+      buscarConfiguracaoValidacaoImoveis(organizationId),
     ])
   );
 
@@ -106,6 +110,8 @@ export default async function ConfiguracoesPage() {
       />
 
       <ComissaoConfiguracaoForm percentualAtual={comissaoPadrao} />
+
+      <ValidacaoImoveisConfiguracaoForm config={configuracaoValidacaoImoveis} />
     </div>
   );
 }
