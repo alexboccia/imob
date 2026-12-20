@@ -460,7 +460,7 @@ export async function enviarEmailValidacaoImovel({
   nomeProprietario: string;
   quantidadeImoveis: number;
   link: string;
-}): Promise<{ enviado: boolean }> {
+}): Promise<{ enviado: boolean; motivo?: "demo" | "sem_api_key" | "sem_remetente" | "falha_envio" }> {
   const organization = await prisma.organization.findUnique({
     where: { id: organizationId },
     select: { isDemo: true, name: true },
@@ -469,7 +469,12 @@ export async function enviarEmailValidacaoImovel({
     logger.info("Organização demo — e-mail de validação de imóvel não foi enviado", {
       modulo: "email",
     });
-    return { enviado: false };
+    // Fase 145.1 — `motivo: "demo"` distingue "não enviei de propósito,
+    // a organização é Demo" de uma falha real (chamador trata os dois
+    // de forma diferente: Demo avança o status como se tivesse enviado,
+    // pra permitir simular o fluxo completo com dados fictícios; falha
+    // real continua indo para FALHA_ENVIO).
+    return { enviado: false, motivo: "demo" };
   }
 
   const cliente = obterCliente();
@@ -477,7 +482,7 @@ export async function enviarEmailValidacaoImovel({
     logger.warn("RESEND_API_KEY não configurada — e-mail de validação de imóvel não foi enviado", {
       modulo: "email",
     });
-    return { enviado: false };
+    return { enviado: false, motivo: "sem_api_key" };
   }
 
   const remetente = await resolverRemetente(organizationId);
@@ -486,7 +491,7 @@ export async function enviarEmailValidacaoImovel({
       "RESEND_FROM_EMAIL não configurado — e-mail de validação de imóvel não foi enviado",
       { modulo: "email" }
     );
-    return { enviado: false };
+    return { enviado: false, motivo: "sem_remetente" };
   }
 
   const settings = await prisma.organizationSettings.findUnique({
@@ -559,7 +564,7 @@ export async function enviarEmailValidacaoImovel({
   } catch (erro) {
     // Nunca logar `link` (contém o token bruto) como contexto.
     logger.error("Falha ao enviar e-mail de validação de imóvel", erro, { modulo: "email" });
-    return { enviado: false };
+    return { enviado: false, motivo: "falha_envio" };
   }
 }
 

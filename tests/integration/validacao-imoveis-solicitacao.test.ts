@@ -273,7 +273,7 @@ describe("Fase 145 — solicitarValidacaoManual (integração, banco real)", () 
     expect(request.status).toBe("FALHA_ENVIO");
   });
 
-  test("organização Demo: lote é criado, mas o e-mail real NUNCA é enviado", async () => {
+  test("organização Demo: lote é criado, o e-mail real NUNCA é enviado, mas um link de simulação é devolvido pra permitir homologar o fluxo completo", async () => {
     const { cenario, dono } = await cenarioComOwnerEEmail();
     await prisma.organization.update({
       where: { id: cenario.organization.id },
@@ -294,6 +294,44 @@ describe("Fase 145 — solicitarValidacaoManual (integração, banco real)", () 
 
     expect(resultado.ok).toBe(true);
     expect(enviosReais).toHaveLength(0); // bloqueado pela Demo, nunca dispara de verdade.
+    if (!resultado.ok) throw new Error("inesperado");
+    // Fase 145.1 — diferente de uma falha real (ver teste acima, que
+    // continua indo pra FALHA_ENVIO): a Demo avança como se tivesse
+    // enviado, pra permitir simular resposta + aprovação com dados
+    // fictícios.
+    expect(resultado.linkSimulacaoDemo).toContain("/validar-imovel/");
+    const request = await prisma.propertyValidationRequest.findFirstOrThrow({
+      where: { organizationId: cenario.organization.id, propertyId: imovelCriado.id },
+    });
+    expect(request.status).toBe("AGUARDANDO_PROPRIETARIO");
+  });
+
+  test("organização NÃO Demo nunca recebe linkSimulacaoDemo, mesmo quando o envio falha", async () => {
+    vi.stubEnv("RESEND_API_KEY", "");
+    const cenario = await criarCenario();
+    cenarios.push(cenario);
+    const dono = await criarPessoa({
+      organizationId: cenario.organization.id,
+      name: "Dono",
+      email: "dono@example.invalid",
+      roles: ["OWNER"],
+    });
+    const imovelCriado = await criarImovel({ organizationId: cenario.organization.id });
+    await vincularProprietario({
+      organizationId: cenario.organization.id,
+      propertyId: imovelCriado.id,
+      ownerId: dono.id,
+    });
+
+    const resultado = await solicitarValidacaoManual({
+      organizationId: cenario.organization.id,
+      propertyId: imovelCriado.id,
+      actorUserId: cenario.usuario.id,
+    });
+
+    expect(resultado.ok).toBe(true);
+    if (!resultado.ok) throw new Error("inesperado");
+    expect(resultado.linkSimulacaoDemo).toBeUndefined();
   });
 
   test("isolamento multi-tenant: solicitação de uma organização nunca aparece nas consultas da outra", async () => {

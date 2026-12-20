@@ -64,7 +64,21 @@ function montarSnapshot(imovel: Record<string, unknown>): Prisma.InputJsonValue 
 }
 
 export type ResultadoSolicitacaoValidacao =
-  | { ok: true; batchId: string; imoveisIncluidos: number }
+  | {
+      ok: true;
+      batchId: string;
+      imoveisIncluidos: number;
+      /**
+       * Fase 145.1 — só presente quando a organização é Demo (e só
+       * então): o link público de validação, pra simular o fluxo
+       * completo com dados fictícios sem depender de e-mail real (que
+       * a Demo recusa por design — ver enviarEmailValidacaoImovel).
+       * NUNCA presente pra uma organização real — não é um mecanismo de
+       * "ver o token de qualquer um", só a via de demonstração já
+       * prevista pra Demo desde o desenho original desta fase.
+       */
+      linkSimulacaoDemo?: string;
+    }
   | { ok: false; erro: string };
 
 /**
@@ -85,7 +99,7 @@ export async function solicitarValidacaoManual(opcoes: {
   return withOrganization(opcoes.organizationId, async () => {
     const organization = await prisma.organization.findUniqueOrThrow({
       where: { id: opcoes.organizationId },
-      select: { slug: true },
+      select: { slug: true, isDemo: true },
     });
 
     const imovel = await prisma.property.findFirst({
@@ -187,7 +201,7 @@ export async function solicitarValidacaoManual(opcoes: {
 
     const todosOsImoveis = [imovel, ...outrosImoveis];
 
-    const batchId = await criarLoteEEnviar({
+    const { batchId, link, motivoEnvio } = await criarLoteEEnviar({
       organizationId: opcoes.organizationId,
       orgSlug: organization.slug,
       origin: "MANUAL",
@@ -196,7 +210,12 @@ export async function solicitarValidacaoManual(opcoes: {
       imoveis: todosOsImoveis,
     });
 
-    return { ok: true, batchId, imoveisIncluidos: todosOsImoveis.length };
+    return {
+      ok: true,
+      batchId,
+      imoveisIncluidos: todosOsImoveis.length,
+      ...(organization.isDemo && motivoEnvio === "demo" ? { linkSimulacaoDemo: link } : {}),
+    };
   });
 }
 
@@ -209,8 +228,14 @@ type ImovelParaLote = {
  * O NÚCLEO compartilhado entre a solicitação MANUAL e a AUTOMÁTICA
  * (Fase 145-D): cria o lote + uma linha por imóvel + registra a
  * auditoria numa transação, depois envia o e-mail e reflete o
- * resultado real do envio no status (nunca finge que enviou — ver
- * enviarEmailValidacaoImovel, que já recusa e-mail real pra Demo).
+ * resultado real do envio no status (nunca finge que enviou pra uma
+ * organização REAL — ver enviarEmailValidacaoImovel). A ÚNICA exceção
+ * deliberada é `motivo: "demo"`: a Demo recusa e-mail real por design,
+ * mas precisa poder demonstrar o fluxo INTEIRO (resposta do
+ * proprietário, aprovação) com dados fictícios — por isso, só nesse
+ * caso específico, o lote avança como se tivesse sido enviado
+ * (AGUARDANDO_PROPRIETARIO), e o link fica disponível pra quem chamou
+ * simular a entrega manualmente (nunca por e-mail de verdade).
  */
 async function criarLoteEEnviar(opcoes: {
   organizationId: string;
@@ -219,7 +244,7 @@ async function criarLoteEEnviar(opcoes: {
   actorUserId: string | null;
   proprietario: { id: string; name: string; email: string };
   imoveis: ImovelParaLote[];
-}): Promise<string> {
+}): Promise<{ batchId: string; link: string; motivoEnvio?: string }> {
   const token = gerarTokenValidacao();
   const batch = await prisma.$transaction(async (tx) => {
     const batchCriado = await tx.propertyValidationBatch.create({
@@ -271,7 +296,7 @@ async function criarLoteEEnviar(opcoes: {
     link,
   });
 
-  if (envio.enviado) {
+  if (envio.enviado || envio.motivo === "demo") {
     await prisma.propertyValidationBatch.updateMany({
       where: { id: batch.id, organizationId: opcoes.organizationId },
       data: { sentAt: new Date() },
@@ -287,7 +312,7 @@ async function criarLoteEEnviar(opcoes: {
     });
   }
 
-  return batch.id;
+  return { batchId: batch.id, link, motivoEnvio: envio.motivo };
 }
 
 // =======================================================================

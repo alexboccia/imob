@@ -36,9 +36,18 @@ export async function solicitarValidacaoAoProprietario(
   revalidatePath(`/app/imoveis/${imovelId}`);
   revalidatePath("/app/validacao-imoveis");
 
-  return sucesso(
+  const base =
     resultado.imoveisIncluidos > 1
       ? `Solicitação enviada ao proprietário, incluindo ${resultado.imoveisIncluidos} imóveis.`
-      : "Solicitação enviada ao proprietário."
+      : "Solicitação enviada ao proprietário.";
+
+  // Fase 145.1 — só presente pra organização Demo (a Demo nunca envia
+  // e-mail real, ver enviarEmailValidacaoImovel): link de simulação, pra
+  // demonstrar o restante do fluxo (resposta do proprietário, aprovação)
+  // sem precisar de uma caixa de e-mail de verdade.
+  return sucesso(
+    resultado.linkSimulacaoDemo
+      ? `${base} [Demo] Link de simulação (copie e abra numa aba anônima): ${resultado.linkSimulacaoDemo}`
+      : base
   );
 }
