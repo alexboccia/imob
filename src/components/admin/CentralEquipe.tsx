@@ -11,6 +11,16 @@ import {
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { CabecalhoSecao } from "@/components/admin/ui/CabecalhoSecao";
 import { EstadoVazio } from "@/components/admin/ui/EstadoVazio";
 import {
@@ -21,7 +31,70 @@ import { iniciaisDoNome } from "@/lib/iniciais";
 import { formatarDataHoraNoFuso } from "@/lib/fuso-horario";
 import { TIPO_ATIVIDADE_LABEL } from "@/lib/follow-up";
 import { FILTRO_SEM_RESPONSAVEL } from "@/lib/pipeline";
-import type { VisaoEquipe } from "@/lib/central-equipe";
+import { cn } from "@/lib/utils";
+import type { LinhaEquipe, VisaoEquipe } from "@/lib/central-equipe";
+
+// Fase 144 — paleta de fundo do avatar: puramente decorativa (ajuda a
+// diferenciar linhas numa lista longa) e por isso determinística a
+// partir do memberId, nunca aleatória entre renderizações — a mesma
+// pessoa sempre cai na mesma cor. "Sem responsável" fica de fora: usa o
+// tratamento neutro de sempre (ver abaixo), nunca uma cor da paleta.
+const PALETA_AVATAR = [
+  "bg-blue-100 text-blue-700",
+  "bg-violet-100 text-violet-700",
+  "bg-teal-100 text-teal-700",
+  "bg-amber-100 text-amber-700",
+  "bg-rose-100 text-rose-700",
+  "bg-indigo-100 text-indigo-700",
+] as const;
+
+function corAvatar(chave: string): string {
+  let hash = 0;
+  for (let i = 0; i < chave.length; i++) {
+    hash = (hash * 31 + chave.charCodeAt(i)) >>> 0;
+  }
+  return PALETA_AVATAR[hash % PALETA_AVATAR.length];
+}
+
+// Cor é reforço, nunca o único sinal: o número continua escrito por
+// extenso dentro do badge, e zero nunca ganha badge colorido (fica
+// neutro) — não há "zero atrasos" para destacar.
+const CORES_METRICA = {
+  negociacoesAbertas: "bg-blue-50 text-blue-700",
+  atrasadas: "bg-red-50 text-red-700",
+  hoje: "bg-amber-50 text-amber-700",
+  proximas: "bg-emerald-50 text-emerald-700",
+} as const;
+
+function Metrica({
+  valor,
+  campo,
+}: {
+  valor: number;
+  campo: keyof typeof CORES_METRICA;
+}) {
+  if (valor === 0) {
+    return (
+      <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+        0
+      </span>
+    );
+  }
+  return (
+    <span
+      className={cn(
+        "inline-flex min-w-7 items-center justify-center rounded-full px-2 py-0.5 text-sm font-semibold tabular-nums",
+        CORES_METRICA[campo]
+      )}
+    >
+      {valor}
+    </span>
+  );
+}
+
+function somaDosMembros(membros: LinhaEquipe[], campo: keyof typeof CORES_METRICA): number {
+  return membros.reduce((total, membro) => total + membro[campo], 0);
+}
 
 // Visão de equipe da Central (Fase 21) — Server Component, sem estado e
 // SEM NENHUMA MUTAÇÃO. A Central aponta o que está acontecendo; quem
@@ -133,97 +206,145 @@ export function CentralEquipe({ dados, fuso }: { dados: VisaoEquipe; fuso: strin
         )}
       </section>
 
-      {/* ===== DISTRIBUIÇÃO POR RESPONSÁVEL ===== */}
+      {/* ===== DISTRIBUIÇÃO POR RESPONSÁVEL =====
+          Fase 144 — tabela de verdade (não mais uma pilha de <li>), com
+          <table-fixed> + larguras em %: a coluna do nome nunca cresce
+          além do seu percentual, então o texto quebra em vez de empurrar
+          as colunas de número para fora da tela. É por isso que cabe
+          numa única tabela, até em 375px, sem rolagem horizontal nem
+          view móvel paralela — duas renderizações do mesmo dado
+          dobrariam a superfície de teste e de a11y para o mesmo
+          conteúdo. */}
       <section className="min-w-0 space-y-4">
         <CabecalhoSecao
           icone={Users}
           titulo="Distribuição por responsável"
           tom="azul"
-          descricao="Trabalho em aberto de cada pessoa, em ordem alfabética. Não é ranking nem avaliação."
+          descricao="Acompanhamento das negociações e dos prazos por responsável."
         />
 
-        <Card className="min-w-0">
-          <CardContent>
-            {membros.length === 0 ? (
+        {membros.length === 0 ? (
+          <Card className="min-w-0">
+            <CardContent>
               <EstadoVazio
                 icone={Users}
                 titulo="Nenhuma negociação aberta nem compromisso pendente na equipe."
                 descricao="Quando houver trabalho em aberto, ele aparece distribuído por responsável aqui."
               />
-            ) : (
-              // LINHAS, não um card por pessoa: a organização pode ter 20+
-              // responsáveis, e um card cheio por pessoa tornaria a página
-              // interminável. Cada linha é compacta e a lista cresce
-              // linearmente.
-              <ul data-distribuicao-equipe className="min-w-0">
+            </CardContent>
+          </Card>
+        ) : (
+          <div data-distribuicao-equipe className="min-w-0 overflow-hidden rounded-xl border bg-card">
+            <Table className="table-fixed">
+              <TableCaption className="px-4 pb-4 text-left">
+                Responsáveis apresentados em ordem alfabética, sem classificação de desempenho.
+              </TableCaption>
+              <TableHeader>
+                <TableRow className="h-11 bg-muted/40 hover:bg-muted/40">
+                  <TableHead scope="col" className="h-11 w-[36%] px-2 text-xs font-medium !whitespace-normal sm:px-4">
+                    Responsável
+                  </TableHead>
+                  <TableHead scope="col" className="h-11 w-[16%] px-1 text-center text-xs font-medium !whitespace-normal sm:px-2">
+                    Em aberto
+                  </TableHead>
+                  <TableHead scope="col" className="h-11 w-[16%] px-1 text-center text-xs font-medium !whitespace-normal sm:px-2">
+                    Atrasadas
+                  </TableHead>
+                  <TableHead scope="col" className="h-11 w-[16%] px-1 text-center text-xs font-medium !whitespace-normal sm:px-2">
+                    Hoje
+                  </TableHead>
+                  <TableHead scope="col" className="h-11 w-[16%] px-1 text-center text-xs font-medium !whitespace-normal sm:px-2">
+                    Próximas
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {membros.map((membro) => (
-                  <li
-                    key={membro.memberId ?? "sem-responsavel"}
-                    className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-b py-3 first:pt-0 last:border-b-0 last:pb-0"
-                  >
-                    <Avatar className="size-8 shrink-0">
-                      {membro.memberId ? (
-                        // Iniciais do nome real — a pessoa não tem foto no
-                        // modelo, e inventar uma seria mentir.
-                        <AvatarFallback className="bg-primary-light text-xs font-medium text-primary">
-                          {iniciaisDoNome(membro.nome)}
-                        </AvatarFallback>
-                      ) : (
-                        // "Sem responsável" não é uma pessoa: representação
-                        // neutra, nunca iniciais de um nome que não existe.
-                        <AvatarFallback className="bg-muted text-muted-foreground">
-                          <UserRound aria-hidden className="size-4" />
-                        </AvatarFallback>
-                      )}
-                    </Avatar>
-
-                    <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <Link
-                        href={`/app/pipeline?responsavel=${membro.memberId ?? FILTRO_SEM_RESPONSAVEL}`}
-                        className="min-w-0 break-words font-medium text-primary underline-offset-4 hover:underline"
-                      >
-                        {membro.nome}
-                      </Link>
-                      {/* Texto, nunca só cor: o nome permanece e ganha a
-                          marca — jamais vira "Sem responsável". */}
-                      {membro.inativo && (
-                        <Badge variant="outline" className="shrink-0">
-                          inativo
-                        </Badge>
-                      )}
-                    </div>
-
-                    {/* Números rotulados, alinhados à direita em telas com
-                        espaço e quebrando abaixo do nome no celular. Sem
-                        barras comparativas, sem cor por pessoa: é
-                        distribuição de carga, não avaliação. */}
-                    <dl className="flex min-w-0 shrink-0 flex-wrap gap-x-4 gap-y-1 text-xs">
-                      {[
-                        {
-                          valor: membro.negociacoesAbertas,
-                          rotulo:
-                            membro.negociacoesAbertas === 1
-                              ? "negociação aberta"
-                              : "negociações abertas",
-                        },
-                        { valor: membro.atrasadas, rotulo: "atrasados" },
-                        { valor: membro.hoje, rotulo: "hoje" },
-                        { valor: membro.proximas, rotulo: "próximos" },
-                      ].map((metrica) => (
-                        <div key={metrica.rotulo} className="min-w-0">
-                          <dd className="font-semibold tabular-nums">{metrica.valor}</dd>
-                          <dt className="min-w-0 break-words text-muted-foreground">
-                            {metrica.rotulo}
-                          </dt>
+                  <TableRow key={membro.memberId ?? "sem-responsavel"} className="h-14">
+                    <TableCell className="px-2 align-middle !whitespace-normal sm:px-4">
+                      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                        <Avatar className="shrink-0">
+                          {membro.memberId ? (
+                            // Iniciais do nome real — a pessoa não tem foto
+                            // no modelo, e inventar uma seria mentir. Cor
+                            // determinística (ver corAvatar), nunca
+                            // aleatória entre renderizações.
+                            <AvatarFallback
+                              className={cn("text-xs font-medium", corAvatar(membro.memberId))}
+                            >
+                              {iniciaisDoNome(membro.nome)}
+                            </AvatarFallback>
+                          ) : (
+                            // "Sem responsável" não é uma pessoa: representação
+                            // neutra, nunca iniciais de um nome que não existe
+                            // nem uma cor da paleta.
+                            <AvatarFallback className="bg-muted text-muted-foreground">
+                              <UserRound aria-hidden className="size-4" />
+                            </AvatarFallback>
+                          )}
+                        </Avatar>
+                        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                          <Link
+                            href={`/app/pipeline?responsavel=${membro.memberId ?? FILTRO_SEM_RESPONSAVEL}`}
+                            className="min-w-0 break-words text-sm font-semibold text-primary underline-offset-4 hover:underline"
+                          >
+                            {membro.nome}
+                          </Link>
+                          {/* Texto, nunca só cor: o nome permanece e ganha
+                              a marca — jamais vira "Sem responsável". */}
+                          {membro.inativo && (
+                            <Badge variant="outline" className="shrink-0">
+                              inativo
+                            </Badge>
+                          )}
                         </div>
-                      ))}
-                    </dl>
-                  </li>
+                      </div>
+                    </TableCell>
+                    <TableCell className="px-1 text-center align-middle sm:px-2">
+                      <Metrica valor={membro.negociacoesAbertas} campo="negociacoesAbertas" />
+                    </TableCell>
+                    <TableCell className="px-1 text-center align-middle sm:px-2">
+                      <Metrica valor={membro.atrasadas} campo="atrasadas" />
+                    </TableCell>
+                    <TableCell className="px-1 text-center align-middle sm:px-2">
+                      <Metrica valor={membro.hoje} campo="hoje" />
+                    </TableCell>
+                    <TableCell className="px-1 text-center align-middle sm:px-2">
+                      <Metrica valor={membro.proximas} campo="proximas" />
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+              </TableBody>
+              {/* Total geral — somado exclusivamente a partir das linhas
+                  que compõem esta tabela (nunca de `resumo`: `resumo` é
+                  deliberadamente o total EXATO da organização, que pode
+                  incluir compromissos órfãos sem negociação e por isso
+                  não bate com a soma por responsável — ver `semNegociacao`
+                  em central-equipe.ts). Nenhuma consulta nova: é uma soma
+                  em memória dos dados já carregados. */}
+              <TableFooter>
+                <TableRow className="h-14 hover:bg-muted/50">
+                  <TableCell className="px-2 text-sm font-semibold sm:px-4">Total geral</TableCell>
+                  <TableCell className="px-1 text-center sm:px-2">
+                    <Metrica
+                      valor={somaDosMembros(membros, "negociacoesAbertas")}
+                      campo="negociacoesAbertas"
+                    />
+                  </TableCell>
+                  <TableCell className="px-1 text-center sm:px-2">
+                    <Metrica valor={somaDosMembros(membros, "atrasadas")} campo="atrasadas" />
+                  </TableCell>
+                  <TableCell className="px-1 text-center sm:px-2">
+                    <Metrica valor={somaDosMembros(membros, "hoje")} campo="hoje" />
+                  </TableCell>
+                  <TableCell className="px-1 text-center sm:px-2">
+                    <Metrica valor={somaDosMembros(membros, "proximas")} campo="proximas" />
+                  </TableCell>
+                </TableRow>
+              </TableFooter>
+            </Table>
+          </div>
+        )}
       </section>
 
       {/* ===== ATRASADOS DA EQUIPE =====

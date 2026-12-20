@@ -50,13 +50,15 @@ test.describe("gestor vê a equipe", () => {
     // A distribuição mostra as pessoas, inclusive o outro corretor —
     // é isso que a visão pessoal, por definição, não mostra.
     expect(texto).toContain("Bruno Outro Corretor");
-    expect(texto).toContain("negociações abertas");
+    // Fase 144 — o rótulo da métrica virou cabeçalho de coluna (uma vez
+    // só, não repetido por linha).
+    expect(texto).toContain("Em aberto");
 
     // Nada de julgamento. A checagem é sobre o que a visão AFIRMA, não
-    // sobre a presença de substrings: a própria descrição do bloco usa a
-    // palavra "ranking" justamente para negá-la, e a seção "Visão geral"
-    // (KPIs preexistentes) segue abaixo com os títulos que sempre teve.
-    expect(texto).toContain("Não é ranking nem avaliação.");
+    // sobre a presença de substrings: a legenda da própria tabela nega a
+    // hipótese de ranking, e a seção "Visão geral" (KPIs preexistentes)
+    // segue abaixo com os títulos que sempre teve.
+    expect(texto).toContain("Responsáveis apresentados em ordem alfabética, sem classificação de desempenho.");
     for (const julgamento of [
       "melhor corretor",
       "pior corretor",
@@ -72,8 +74,9 @@ test.describe("gestor vê a equipe", () => {
     // a ordem mudaria com os números.
     // Fase 65.1 — o título da distribuição passou a ser um cabeçalho de
     // SEÇÃO (acima do card), então não há mais card ancestral do heading.
-    // A lista ganhou âncora própria e prova exatamente o mesmo: a ordem
-    // dentro da distribuição.
+    // Fase 144 — a distribuição virou uma <table>; a âncora
+    // `data-distribuicao-equipe` migrou do antigo `<ul>` para o container
+    // da tabela, mas prova exatamente o mesmo: a ordem das linhas.
     const bloco = await page.locator("[data-distribuicao-equipe]").innerText();
     const posicaoBruno = bloco.indexOf("Bruno Outro Corretor");
     const posicaoSem = bloco.indexOf("Sem responsável");
@@ -269,7 +272,7 @@ test.describe("Visão da equipe — novo padrão", () => {
     page,
   }) => {
     const nomes = await page
-      .locator("[data-distribuicao-equipe] > li a")
+      .locator("[data-distribuicao-equipe] tbody tr a")
       .evaluateAll((els) => els.map((el) => (el.textContent ?? "").trim()));
 
     expect(nomes.length).toBeGreaterThanOrEqual(2);
@@ -284,23 +287,29 @@ test.describe("Visão da equipe — novo padrão", () => {
     expect(pessoas).toEqual(ordenadas);
   });
 
-  test("cada responsável mostra as quatro métricas, sem virar avaliação", async ({ page }) => {
-    const linhas = page.locator("[data-distribuicao-equipe] > li");
+  test("cada responsável mostra as quatro métricas, sem repetir rótulo por linha", async ({
+    page,
+  }) => {
+    // Fase 144 — os rótulos das métricas viraram cabeçalho de coluna
+    // (uma vez só), não mais repetidos em cada linha.
+    const cabecalhos = await page
+      .locator("[data-distribuicao-equipe] thead th")
+      .evaluateAll((els) => els.map((el) => (el.textContent ?? "").trim()));
+    expect(cabecalhos).toEqual(["Responsável", "Em aberto", "Atrasadas", "Hoje", "Próximas"]);
+
+    const linhas = page.locator("[data-distribuicao-equipe] tbody tr");
     const total = await linhas.count();
     expect(total).toBeGreaterThanOrEqual(2);
 
     for (let i = 0; i < total; i += 1) {
-      const rotulos = await linhas
-        .nth(i)
-        .locator("dl dt")
-        .evaluateAll((els) => els.map((el) => (el.textContent ?? "").trim()));
-      expect(rotulos).toHaveLength(4);
-      expect(rotulos.slice(1)).toEqual(["atrasados", "hoje", "próximos"]);
-      expect(rotulos[0]).toMatch(/^negociaç(ão|ões) abert(a|as)$/);
+      // Responsável + 4 métricas = 5 células, em toda linha.
+      await expect(linhas.nth(i).locator("td")).toHaveCount(5);
     }
 
-    // A promessa da seção continua escrita na tela.
-    await expect(page.getByText("Não é ranking nem avaliação.")).toBeVisible();
+    // A promessa da seção continua escrita na tela, na legenda da tabela.
+    await expect(
+      page.getByText("Responsáveis apresentados em ordem alfabética, sem classificação de desempenho.")
+    ).toBeVisible();
 
     // Nenhuma barra comparativa, nenhuma posição, nenhum juízo.
     const texto = (await page.locator("[data-distribuicao-equipe]").innerText()).toLowerCase();
@@ -313,11 +322,34 @@ test.describe("Visão da equipe — novo padrão", () => {
   test("'Sem responsável' usa representação neutra, nunca iniciais inventadas", async ({
     page,
   }) => {
-    const ultima = page.locator("[data-distribuicao-equipe] > li").last();
+    const ultima = page.locator("[data-distribuicao-equipe] tbody tr").last();
     await expect(ultima).toContainText("Sem responsável");
     // Um ícone, não as letras "SR" — não é uma pessoa.
     await expect(ultima.locator("svg")).toHaveCount(1);
     await expect(ultima).not.toContainText("SR");
+  });
+
+  test("o total geral soma exatamente as linhas da tabela", async ({ page }) => {
+    const linhas = page.locator("[data-distribuicao-equipe] tbody tr");
+    const total = await linhas.count();
+
+    const somarColuna = async (indice: number) => {
+      let soma = 0;
+      for (let i = 0; i < total; i += 1) {
+        const texto = (await linhas.nth(i).locator("td").nth(indice).innerText()).trim();
+        soma += Number(texto);
+      }
+      return soma;
+    };
+
+    const rodape = page.locator("[data-distribuicao-equipe] tfoot tr");
+    await expect(rodape).toContainText("Total geral");
+
+    for (const indice of [1, 2, 3, 4]) {
+      const esperado = await somarColuna(indice);
+      const exibido = (await rodape.locator("td").nth(indice).innerText()).trim();
+      expect(Number(exibido)).toBe(esperado);
+    }
   });
 
   test("atrasados da equipe mantêm o tratamento de atenção e a ordenação", async ({ page }) => {
