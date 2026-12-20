@@ -368,6 +368,11 @@ model Person {
   preference             PersonPreference?
   propertyInterests      PropertyInterest[]
   scheduledActivities    ScheduledActivity[]
+  // Fase 145 — lotes de validação de imóveis endereçados a ESTA pessoa
+  // como proprietária. Só existe quando `ownedProperties` não é vazio;
+  // nada aqui força isso (uma Person pode ter lotes "fechados"/expirados
+  // de um imóvel já revendido para outro dono).
+  propertyValidationBatches PropertyValidationBatch[]
 
   @@unique([organizationId, emailNormalized])
   @@unique([organizationId, phoneNormalized])
@@ -639,6 +644,9 @@ model Property {
   portalListings        PortalListing[]
   interests             PropertyInterest[]
   scheduledActivities   ScheduledActivity[]
+  // Fase 145 — solicitações de validação já criadas para ESTE imóvel
+  // (histórico completo, inclusive concluídas/expiradas/canceladas).
+  validationRequests    PropertyValidationRequest[]
 
   @@unique([organizationId, code])
   @@unique([organizationId, homeHighlightPosition])
@@ -1903,6 +1911,12 @@ model OrganizationMember {
   // responsibleInterests é separada de responsibleProperties: criar não
   // é ser dono.
   responsibleScheduledActivities ScheduledActivity[]                  @relation("ScheduledActivityResponsibleMember")
+  // Fase 145 — solicitações de validação cujo imóvel tinha ESTE membro
+  // como responsável no momento da criação (cópia, não referência viva:
+  // ver PropertyValidationRequest.responsibleMemberId).
+  propertyValidationRequests     PropertyValidationRequest[]           @relation("PropertyValidationResponsibleMember")
+  // Analisou (aprovou/rejeitou/confirmou) a resposta do proprietário.
+  reviewedPropertyValidations    PropertyValidationRequest[]           @relation("PropertyValidationReviewedByMember")
 
   @@unique([organizationId, userId])
   @@map("organization_members")
@@ -2001,6 +2015,8 @@ model Organization {
   propertyInterestParticipants        PropertyInterestParticipant[]
   propertyInterestParticipantPayments PropertyInterestParticipantPayment[]
   leadCaptures                        LeadCapture[]
+  propertyValidationBatches           PropertyValidationBatch[]
+  propertyValidationRequests          PropertyValidationRequest[]
 
   // Fase 126 (preparação da Imobiliária Demo, Fase 121/124 — nunca
   // criada automaticamente) — marca uma organização como tenant de
@@ -2157,6 +2173,25 @@ model OrganizationSettings {
   // Decimal(5,2): 0.01 a 100.00 — validado em
   // src/lib/comissao-configuracao.ts antes de qualquer escrita.
   defaultCommissionPercent Decimal? @db.Decimal(5, 2)
+
+  // -------------------------------------------------------------------
+  // Fase 145 — VALIDAÇÃO PERIÓDICA DE IMÓVEIS PELOS PROPRIETÁRIOS
+  // -------------------------------------------------------------------
+  // Nasce DESLIGADA em toda organização (inclusive as já existentes):
+  // ativar a automação é uma decisão comercial por imobiliária, nunca um
+  // efeito colateral de publicar o código — ver PropertyValidationBatch
+  // abaixo para o restante do desenho.
+  propertyValidationEnabled Boolean @default(false)
+  // Dias entre uma validação CONCLUÍDA e a próxima elegibilidade do MESMO
+  // imóvel. Número inteiro livre entre 30 e 180 (validado em
+  // src/lib/validacao-imovel/configuracao.ts antes de qualquer escrita) —
+  // nunca um enum fechado, porque o pedido explicitamente rejeita opções
+  // predefinidas (ex. só 30/60/90).
+  propertyValidationIntervalDays Int @default(30)
+  propertyValidationReminderEnabled Boolean @default(false)
+  // 7 ou 15 — únicos dois valores aceitos para o lembrete (diferente da
+  // periodicidade, que é livre). Validado no mesmo arquivo acima.
+  propertyValidationReminderDays Int @default(7)
 
   updatedAt DateTime @updatedAt
 
@@ -2981,4 +3016,145 @@ model OrganizationEmailDomain {
   updatedAt      DateTime                      @updatedAt
 
   @@map("organization_email_domains")
+}
+
+// =========================================================================
+// Fase 145 — VALIDAÇÃO PERIÓDICA DE IMÓVEIS PELOS PROPRIETÁRIOS
+// =========================================================================
+// Um PROPRIETÁRIO (Person) recebe periodicamente um link para confirmar
+// ou propor alterações nos imóveis que possui. Nenhuma resposta altera o
+// cadastro sozinha — só a aprovação de um usuário autorizado da
+// imobiliária aplica a mudança (ver src/lib/validacao-imovel/aprovacao.ts).
+//
+// DOIS NÍVEIS, não um só, porque o pedido exige agrupar vários imóveis do
+// MESMO proprietário num único e-mail/link, mantendo o controle
+// individual de cada imóvel:
+//
+//   PropertyValidationBatch  — o ENVIO: um token, um e-mail, um
+//                              proprietário. "Quem pode abrir este link
+//                              e o que ele autoriza a ver."
+//   PropertyValidationRequest — o IMÓVEL dentro do envio: um status, uma
+//                              proposta, uma aprovação. "O que aconteceu
+//                              com ESTE imóvel especificamente."
+//
+// Um Batch com 3 imóveis gera 3 Requests; o proprietário responde todas
+// na mesma visita, mas cada uma segue seu próprio ciclo de vida daqui
+// pra frente (uma pode ser aprovada e outra rejeitada).
+enum PropertyValidationOrigin {
+  MANUAL
+  AUTOMATIC
+}
+
+enum PropertyValidationStatus {
+  AGUARDANDO_ENVIO
+  AGUARDANDO_PROPRIETARIO
+  AGUARDANDO_ANALISE
+  CONFIRMADO
+  ATUALIZADO
+  REJEITADO
+  EXPIRADO
+  CANCELADO
+  FALHA_ENVIO
+}
+
+// O que o proprietário efetivamente escolheu para UM imóvel dentro do
+// lote — null enquanto AGUARDANDO_ENVIO/AGUARDANDO_PROPRIETARIO (ainda
+// não respondeu).
+enum PropertyValidationDecisao {
+  CONFIRMA_TUDO
+  PROPOE_ALTERACAO
+  VENDIDO
+  ALUGADO
+  INDISPONIVEL
+  REMOVER_ANUNCIO
+}
+
+// O ENVIO — token único, um por proprietário por disparo (manual ou
+// automático). Token seguro, de uso restrito, seguindo EXATAMENTE a
+// mesma disciplina de InviteToken/PasswordResetToken (ver
+// src/lib/acesso-token.ts, reaproveitado em
+// src/lib/validacao-imovel/token.ts): só o hash sha256 é persistido, o
+// bruto vive só em memória e no e-mail.
+model PropertyValidationBatch {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  ownerId        String
+  owner          Person       @relation(fields: [ownerId], references: [id])
+
+  origin PropertyValidationOrigin
+
+  tokenHash String    @unique
+  expiresAt DateTime
+  // Consumo de uso único na ÚLTIMA submissão (todas as decisões enviadas
+  // de uma vez pela página pública) — ver
+  // src/lib/validacao-imovel/token.ts. Um GET isolado (inclusive de
+  // verificador automático de link de provedor de e-mail) NUNCA marca
+  // isto: só a submissão via POST consome.
+  usedAt    DateTime?
+
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+  // Fase 145-D (lembrete) — quando o lembrete configurado
+  // (propertyValidationReminderDays) já foi enviado para este lote, pra
+  // nunca reenviar duas vezes o mesmo lembrete.
+  reminderSentAt DateTime?
+
+  requests PropertyValidationRequest[]
+
+  @@index([organizationId, ownerId])
+  @@index([expiresAt])
+  @@map("property_validation_batches")
+}
+
+// O IMÓVEL dentro do lote — ciclo de vida e decisão são sempre por
+// linha, nunca do lote inteiro: 3 imóveis no mesmo e-mail podem terminar
+// em 3 estados diferentes.
+model PropertyValidationRequest {
+  id             String                  @id @default(cuid())
+  // Denormalizado do batch de propósito: todo acesso a este model exige
+  // organizationId explícito (TENANT_SCOPED_MODELS, ver src/lib/prisma.ts)
+  // — subir até o batch pra descobrir a organização a cada consulta
+  // obrigaria um join extra em toda query administrativa.
+  organizationId String
+  organization   Organization            @relation(fields: [organizationId], references: [id])
+  batchId        String
+  batch          PropertyValidationBatch @relation(fields: [batchId], references: [id])
+  propertyId     String
+  property       Property                @relation(fields: [propertyId], references: [id])
+
+  // Cópia do responsável NO MOMENTO DA CRIAÇÃO — não uma referência
+  // viva a Property.responsibleMemberId (que pode mudar depois, inclusive
+  // para null). Mesma convenção de PropertyInterest/ScheduledActivity:
+  // "quem era responsável quando isto aconteceu" é um fato histórico,
+  // nunca recalculado.
+  responsibleMemberId String?
+  responsibleMember   OrganizationMember?       @relation("PropertyValidationResponsibleMember", fields: [responsibleMemberId], references: [id])
+
+  status PropertyValidationStatus @default(AGUARDANDO_ENVIO)
+
+  // Dados do imóvel NO MOMENTO DA SOLICITAÇÃO — é contra isto, e não
+  // contra o estado atual do imóvel, que a proposta do proprietário é
+  // comparada na tela de aprovação (detecta conflito: alguém editou o
+  // imóvel manualmente enquanto a solicitação estava em aberto).
+  snapshotDados Json
+
+  decisao                PropertyValidationDecisao?
+  // Só os campos que o proprietário efetivamente propôs mudar —
+  // subconjunto de snapshotDados, nunca o objeto inteiro.
+  alteracoesPropostas    Json?
+  justificativaRejeicao  String?
+
+  respondedAt DateTime?
+
+  reviewedAt         DateTime?
+  reviewedByMemberId String?
+  reviewedByMember   OrganizationMember? @relation("PropertyValidationReviewedByMember", fields: [reviewedByMemberId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId, status])
+  @@index([organizationId, propertyId])
+  @@map("property_validation_requests")
 }

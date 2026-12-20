@@ -11,6 +11,8 @@ import {
   excluirImovelDefinitivamente,
 } from "@/app/app/imoveis/actions";
 import { GerenciarArquivamentoRegistro } from "@/components/admin/GerenciarArquivamentoRegistro";
+import { SolicitarValidacaoButton } from "@/components/admin/SolicitarValidacaoButton";
+import { solicitarValidacaoAoProprietario } from "@/app/app/imoveis/[id]/validacao-actions";
 import { buscarOpcoesCaracteristicas } from "@/lib/caracteristicas";
 import { buscarOpcoesTiposImovel } from "@/lib/tipos-imovel";
 import { listarOpcoesEmpreendimento } from "@/lib/empreendimento-consultas";
@@ -354,16 +356,23 @@ export default async function EditarImovelPage({
           // de arquivar/excluir) — só muda ONDE renderiza (cabeçalho
           // novo em vez do CabecalhoPagina antigo).
           acoesArquivamento: (
-            <GerenciarArquivamentoRegistro
-              entidadeLabel="imóvel"
-              nomeDoRegistro={imovel.title}
-              arquivadoEm={imovel.archivedAt ? imovel.archivedAt.toISOString() : null}
-              podeArquivar={temPapel(papel, PAPEIS_ARQUIVAMENTO)}
-              podeExcluirDefinitivamente={temPapel(papel, PAPEIS_EXCLUSAO_DEFINITIVA)}
-              acaoArquivar={arquivarImovel.bind(null, imovel.id)}
-              acaoRestaurar={restaurarImovel.bind(null, imovel.id)}
-              acaoExcluir={excluirImovelDefinitivamente.bind(null, imovel.id)}
-            />
+            <>
+              <GerenciarArquivamentoRegistro
+                entidadeLabel="imóvel"
+                nomeDoRegistro={imovel.title}
+                arquivadoEm={imovel.archivedAt ? imovel.archivedAt.toISOString() : null}
+                podeArquivar={temPapel(papel, PAPEIS_ARQUIVAMENTO)}
+                podeExcluirDefinitivamente={temPapel(papel, PAPEIS_EXCLUSAO_DEFINITIVA)}
+                acaoArquivar={arquivarImovel.bind(null, imovel.id)}
+                acaoRestaurar={restaurarImovel.bind(null, imovel.id)}
+                acaoExcluir={excluirImovelDefinitivamente.bind(null, imovel.id)}
+              />
+              {!imovel.archivedAt && (
+                <SolicitarValidacaoButton
+                  action={solicitarValidacaoAoProprietario.bind(null, imovel.id)}
+                />
+              )}
+            </>
           ),
           urlPublica: urlAnuncio,
           kitDivulgacao: (

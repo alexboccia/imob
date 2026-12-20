@@ -430,3 +430,144 @@ export async function enviarEmailLeadInstitucional({
     return { enviado: false };
   }
 }
+
+// =======================================================================
+// Validação periódica de imóveis pelos proprietários (Fase 145)
+// =======================================================================
+// Única função de e-mail deste arquivo que precisa checar `isDemo`
+// explicitamente além de enviarEmailContato — não existe guard central
+// automático (ver comentário daquela função): cada função de envio
+// decide por si. A organização Demo pode gerar o lote e o link
+// normalmente (para demonstrar o fluxo), só o envio de e-mail real é
+// recusado.
+//
+// HTML simples, com tabela/inline styles (compatibilidade ampla de
+// clientes de e-mail) — deliberadamente SEM as cores `oklch()` do tema
+// da organização (src/lib/branding/temas.ts): esse formato de cor não
+// tem suporte confiável em clientes de e-mail (Outlook em particular),
+// e usá-lo arriscaria o botão ficar preto/invisível em vez de na cor da
+// marca. O logotipo (quando configurado) é a identidade visual que
+// efetivamente atravessa para o e-mail; a cor do botão é fixa.
+export async function enviarEmailValidacaoImovel({
+  organizationId,
+  para,
+  nomeProprietario,
+  quantidadeImoveis,
+  link,
+}: {
+  organizationId: string;
+  para: string;
+  nomeProprietario: string;
+  quantidadeImoveis: number;
+  link: string;
+}): Promise<{ enviado: boolean }> {
+  const organization = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: { isDemo: true, name: true },
+  });
+  if (organization?.isDemo) {
+    logger.info("Organização demo — e-mail de validação de imóvel não foi enviado", {
+      modulo: "email",
+    });
+    return { enviado: false };
+  }
+
+  const cliente = obterCliente();
+  if (!cliente) {
+    logger.warn("RESEND_API_KEY não configurada — e-mail de validação de imóvel não foi enviado", {
+      modulo: "email",
+    });
+    return { enviado: false };
+  }
+
+  const remetente = await resolverRemetente(organizationId);
+  if (!remetente) {
+    logger.warn(
+      "RESEND_FROM_EMAIL não configurado — e-mail de validação de imóvel não foi enviado",
+      { modulo: "email" }
+    );
+    return { enviado: false };
+  }
+
+  const settings = await prisma.organizationSettings.findUnique({
+    where: { organizationId },
+    select: { logoUrl: true },
+  });
+
+  const nomeImobiliaria = organization?.name ?? "sua imobiliária";
+  const quantidadeTexto =
+    quantidadeImoveis === 1 ? "1 imóvel que precisa" : `${quantidadeImoveis} imóveis que precisam`;
+
+  const linhasTexto = [
+    `Olá, ${nomeProprietario}.`,
+    "",
+    `Estamos realizando uma atualização periódica de nossa carteira de imóveis para garantir que seus anúncios permaneçam com informações corretas.`,
+    "",
+    `Você possui ${quantidadeTexto} de confirmação.`,
+    "",
+    "Acesse o link abaixo para confirmar a disponibilidade, os valores e as características dos seus imóveis:",
+    link,
+    "",
+    "Caso alguma informação tenha mudado, você poderá solicitar sua atualização. Nossa equipe analisará as alterações antes de atualizar os anúncios.",
+    "",
+    `Este link é pessoal, expira em 14 dias e pode ser usado uma única vez.`,
+    "",
+    "Agradecemos sua colaboração.",
+    `Equipe ${nomeImobiliaria}.`,
+  ];
+
+  const logoHtml = settings?.logoUrl
+    ? `<img src="${settings.logoUrl}" alt="${escaparHtml(nomeImobiliaria)}" height="40" style="height:40px;width:auto;display:block;margin:0 0 24px;" />`
+    : `<p style="margin:0 0 24px;font-size:18px;font-weight:700;color:#0f172a;">${escaparHtml(nomeImobiliaria)}</p>`;
+
+  const html = `
+    <div style="background:#f8fafc;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;">
+      <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;">
+        ${logoHtml}
+        <p style="margin:0 0 16px;font-size:15px;color:#0f172a;">Olá, ${escaparHtml(nomeProprietario)}.</p>
+        <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#334155;">
+          Estamos realizando uma atualização periódica de nossa carteira de imóveis para garantir que seus anúncios permaneçam com informações corretas.
+        </p>
+        <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#334155;">
+          Você possui <strong>${quantidadeTexto}</strong> de confirmação.
+        </p>
+        <a href="${link}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 24px;border-radius:8px;margin:0 0 24px;">
+          Confirmar informações dos meus imóveis
+        </a>
+        <p style="margin:0 0 16px;font-size:13px;line-height:1.6;color:#64748b;">
+          Caso alguma informação tenha mudado, você poderá solicitar sua atualização. Nossa equipe analisará as alterações antes de atualizar os anúncios.
+        </p>
+        <p style="margin:0 0 24px;font-size:12px;color:#94a3b8;">
+          Este link é pessoal, expira em 14 dias e pode ser usado uma única vez.
+        </p>
+        <p style="margin:0;font-size:13px;color:#334155;">
+          Agradecemos sua colaboração.<br />Equipe ${escaparHtml(nomeImobiliaria)}.
+        </p>
+      </div>
+    </div>
+  `;
+
+  try {
+    await cliente.emails.send({
+      from: remetente,
+      to: para,
+      subject: `Confirme as informações dos seus imóveis — ${nomeImobiliaria}`,
+      text: linhasTexto.join("\n"),
+      html,
+    });
+    return { enviado: true };
+  } catch (erro) {
+    // Nunca logar `link` (contém o token bruto) como contexto.
+    logger.error("Falha ao enviar e-mail de validação de imóvel", erro, { modulo: "email" });
+    return { enviado: false };
+  }
+}
+
+function escaparHtml(valor: string): string {
+  return valor
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}

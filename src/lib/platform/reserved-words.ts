@@ -56,4 +56,6 @@ export const SLUGS_RESERVADOS = new Set([
   // organização com este slug ficaria permanentemente inacessível pelo
   // próprio endereço.
   "cadastro",
+  // Fase 145 — link público de validação de imóveis pelo proprietário.
+  "validar-imovel",
 ]);

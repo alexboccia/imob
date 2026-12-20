@@ -65,6 +65,18 @@ const TENANT_SCOPED_MODELS = new Set([
   "PropertyInterestParticipant",
   "PropertyInterestParticipantPayment",
   "PropertyPresentationMaterial",
+  // Fase 145 — solicitações de validação de imóveis. PropertyValidationBatch
+  // FICA DE FORA de propósito — mesma exceção de InviteToken/
+  // PasswordResetToken/SignupToken/PlatformPasswordResetToken (nenhum
+  // dos quatro está nesta lista, pelo mesmo motivo: a página pública do
+  // proprietário só tem o token em mãos, e é exatamente a consulta por
+  // tokenHash — sem organizationId ainda, porque descobrir a organização
+  // É o que essa consulta faz — que revela a quem ele pertence. Todo
+  // call site real (src/lib/validacao-imovel/token.ts) já filtra por
+  // tokenHash único mesmo assim. PropertyValidationRequest ENTRA
+  // normalmente: a essa altura o batch já foi verificado e o
+  // organizationId já é conhecido.
+  "PropertyValidationRequest",
 ]);
 
 const WHERE_OPERATIONS = new Set([
