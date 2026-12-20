@@ -172,7 +172,7 @@ export function ImovelForm({
     codigoImovelPrefixo: string;
   };
 }) {
-  const [estado, formAction] = useActionState(action, ESTADO_INICIAL_ACAO);
+  const [estado, formAction, pendenteSalvar] = useActionState(action, ESTADO_INICIAL_ACAO);
   const v = valoresIniciais ?? {};
   const todasOpcoesImovel = mesclarOpcoes(
     opcoesCaracteristicasImovel,
@@ -200,15 +200,48 @@ export function ImovelForm({
   //
   // Nenhum campo mudou de nome, de valor padrão ou de ordem: isto é
   // reorganização visual, e o que a action recebe continua idêntico.
+  // Fase 145 — CabecalhoEdicaoImovel saiu de DENTRO do <form> pra
+  // ANTES dele. Motivo: `acoesArquivamento` carrega o próprio <form>
+  // de GerenciarArquivamentoRegistro (Arquivar/Restaurar) e, agora
+  // também, o de "Solicitar validação ao proprietário" — <form>
+  // dentro de <form> é HTML inválido (o navegador despacha o
+  // aninhamento sozinho ao fazer parse, de um jeito que o React não
+  // previu), e foi a causa raiz de um bug de hidratação que fazia
+  // ESSES BOTÕES (e, por tabela, qualquer outro formulário nesta
+  // página) silenciosamente não submeter nada em produção — nenhuma
+  // mensagem de erro visível, só um clique que não fazia nada.
+  // Descoberto com o erro NÃO minificado do modo dev ("In HTML, <form>
+  // cannot be a descendant of <form>"), pré-existente a qualquer
+  // mudança desta fase.
+  //
+  // `BotaoSalvarImovel` do cabeçalho agora usa o atributo HTML `form`
+  // (via `formId`) pra continuar submetendo o <form> mesmo estando
+  // fora dele no DOM — e recebe o `pending` do useActionState deste
+  // componente (useFormStatus() não enxergaria o form, que não é mais
+  // ancestral).
+  const idFormulario = "form-editar-imovel";
+
   return (
-    <form action={formAction} className="space-y-5">
+    <>
       {edicao && (
         <>
           <CabecalhoEdicaoImovel
             acoesArquivamento={edicao.acoesArquivamento}
             urlPublica={edicao.urlPublica}
-            botaoSalvar={<BotaoSalvarImovel rotulo="Salvar alterações" />}
+            botaoSalvar={
+              <BotaoSalvarImovel
+                rotulo="Salvar alterações"
+                formId={idFormulario}
+                pendenteExterno={pendenteSalvar}
+              />
+            }
           />
+        </>
+      )}
+
+    <form id={idFormulario} action={formAction} className="space-y-5">
+      {edicao && (
+        <>
           <ResumoImovelCard {...edicao.resumo} />
           <NavegacaoHorizontalImovel />
         </>
@@ -815,5 +848,6 @@ export function ImovelForm({
 
       <BotaoSalvarImovel rotulo={edicao ? "Salvar alterações" : "Salvar imóvel"} />
     </form>
+    </>
   );
 }

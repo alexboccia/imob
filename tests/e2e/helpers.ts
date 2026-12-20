@@ -411,6 +411,12 @@ export const IDS_E2E = {
   pessoaArquivamentoOrgA: "e2e-pessoa-arquivamento-a",
   imovelExclusaoOrgA: "e2e-imovel-exclusao-a",
   pessoaExclusaoOrgA: "e2e-pessoa-exclusao-a",
+  // Fase 145 — imóvel com proprietário vinculado, para
+  // hidratacao-ficha-imovel.spec.ts (mesmos ids do seed em
+  // prisma/seed-e2e.ts, que não importa este arquivo — strings
+  // literais iguais, nunca compartilhado por import).
+  imovelValidacaoOrgA: "e2e-imovel-validacao-a",
+  pessoaProprietarioValidacaoOrgA: "e2e-pessoa-proprietario-validacao-a",
   membroBrokerOrgA: "e2e-membro-broker-a",
   imovelBloqueadoOrgA: "e2e-imovel-bloqueado-a",
   pessoaBloqueadaOrgA: "e2e-pessoa-bloqueada-a",

@@ -342,6 +342,12 @@ export async function limparOrganizacao(
   await prisma.propertyInterestParticipantPayment.deleteMany({ where: { organizationId } });
   await prisma.propertyInterestParticipant.deleteMany({ where: { organizationId } });
   await prisma.propertyInterest.deleteMany({ where: { organizationId } });
+  // Fase 145 — PropertyValidationBatch.ownerId e
+  // PropertyValidationRequest.propertyId são RESTRICT (nunca CASCADE/SET
+  // NULL — ver prisma/schema.prisma), precisam sair ANTES de Property e
+  // Person, mesma razão de todo o resto desta função.
+  await prisma.propertyValidationRequest.deleteMany({ where: { organizationId } });
+  await prisma.propertyValidationBatch.deleteMany({ where: { organizationId } });
   // Property cascateia Media, PropertyStatusHistory e PortalListing.
   await prisma.property.deleteMany({ where: { organizationId } });
   await prisma.person.deleteMany({ where: { organizationId } });

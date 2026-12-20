@@ -36,7 +36,9 @@ test.describe("Logs de Auditoria — homologação visual", () => {
     await page.screenshot({ path: `${PASTA_EVIDENCIAS}/01-ficha-imovel-antes-arquivar.png`, fullPage: true });
 
     await botaoArquivar.click();
-    await expect(page.getByText(/Imóvel arquivado/i)).toBeVisible();
+    // role="status": a mesma mensagem também aparece num toast
+    // (useActionToast) — getByText sozinho fica ambíguo entre os dois.
+    await expect(page.getByRole("status").getByText(/Imóvel arquivado/i)).toBeVisible();
     await expect(page.getByRole("button", { name: "Restaurar" })).toBeVisible();
     await expect(page.getByText("Arquivado", { exact: true })).toBeVisible();
     await page.screenshot({ path: `${PASTA_EVIDENCIAS}/02-ficha-imovel-depois-arquivar.png`, fullPage: true });
@@ -57,7 +59,7 @@ test.describe("Logs de Auditoria — homologação visual", () => {
     // --- Restaurar: volta ao normal ---
     await page.goto(`/app/imoveis/${IDS_E2E.imovelArquivamentoOrgA}`);
     await page.getByRole("button", { name: "Restaurar" }).click();
-    await expect(page.getByText(/Imóvel restaurado/i)).toBeVisible();
+    await expect(page.getByRole("status").getByText(/Imóvel restaurado/i)).toBeVisible();
     await expect(page.getByRole("button", { name: "Arquivar" })).toBeVisible();
 
     await page.goto("/app/imoveis");
@@ -72,7 +74,7 @@ test.describe("Logs de Auditoria — homologação visual", () => {
     await page.screenshot({ path: `${PASTA_EVIDENCIAS}/05-ficha-cliente-antes-arquivar.png`, fullPage: true });
 
     await page.getByRole("button", { name: "Arquivar" }).click();
-    await expect(page.getByText(/Cliente arquivado/i)).toBeVisible();
+    await expect(page.getByRole("status").getByText(/Cliente arquivado/i)).toBeVisible();
     await page.screenshot({ path: `${PASTA_EVIDENCIAS}/06-ficha-cliente-depois-arquivar.png`, fullPage: true });
 
     await page.goto("/app/clientes");
@@ -84,7 +86,7 @@ test.describe("Logs de Auditoria — homologação visual", () => {
 
     await page.goto(`/app/clientes/${IDS_E2E.pessoaArquivamentoOrgA}`);
     await page.getByRole("button", { name: "Restaurar" }).click();
-    await expect(page.getByText(/Cliente restaurado/i)).toBeVisible();
+    await expect(page.getByRole("status").getByText(/Cliente restaurado/i)).toBeVisible();
   });
 
   test("Exclusão definitiva de Imóvel: modal, confirmação digitada, botão desabilitado até o texto bater", async ({

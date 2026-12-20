@@ -614,7 +614,14 @@ export async function enviarLembretesPendentes(
 export async function expirarSolicitacoesVencidas(
   agora: Date = new Date()
 ): Promise<{ expiradas: number }> {
-  const { count } = await prisma.propertyValidationRequest.updateMany({
+  // prismaPlatform (sem a guarda de tenant) — mesma exceção documentada
+  // em processarOrganizacoesComAutomacaoAtiva: expirar é, por natureza,
+  // uma varredura cross-tenant (qualquer lote vencido, de qualquer
+  // organização). Bug real encontrado pela suíte de integração: usar
+  // `prisma` guardado aqui SEMPRE lançava (nenhum organizationId no
+  // where é possível numa varredura cross-tenant), então esta função
+  // nunca tinha funcionado de verdade antes deste teste existir.
+  const { count } = await prismaPlatform.propertyValidationRequest.updateMany({
     where: {
       status: "AGUARDANDO_PROPRIETARIO",
       batch: { expiresAt: { lt: agora } },

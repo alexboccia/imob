@@ -156,6 +156,12 @@ export const IDS_E2E = {
   // specs que presumem um imóvel/cliente sempre intacto.
   imovelArquivamentoOrgA: "e2e-imovel-arquivamento-a",
   pessoaArquivamentoOrgA: "e2e-pessoa-arquivamento-a",
+  // Fase 145 — regressão de hidratação na ficha do imóvel: precisa de
+  // um imóvel com PROPRIETÁRIO (e e-mail) vinculado pra exercitar
+  // "Solicitar validação ao proprietário" de verdade, sem depender de
+  // nenhum outro spec já ter cadastrado um.
+  imovelValidacaoOrgA: "e2e-imovel-validacao-a",
+  pessoaProprietarioValidacaoOrgA: "e2e-pessoa-proprietario-validacao-a",
   imovelExclusaoOrgA: "e2e-imovel-exclusao-a",
   pessoaExclusaoOrgA: "e2e-pessoa-exclusao-a",
   // Homologação final — BROKER dedicado da Org A (a org não tinha nenhum
@@ -993,6 +999,19 @@ async function main() {
   await prisma.propertyInterestParticipant.deleteMany({
     where: { organizationId: { in: idsOrgs } },
   });
+  // Fase 145 — o Person.deleteMany abaixo apagaria o proprietário do
+  // fixture de validação (IDS_E2E.pessoaProprietarioValidacaoOrgA), mas
+  // PropertyValidationBatch.ownerId é uma FK RESTRICT (nunca SET NULL
+  // nem CASCADE — ver prisma/schema.prisma): um lote criado pela
+  // rodada anterior (ex.: pelo spec de regressão de hidratação, que
+  // clica em "Solicitar validação" de propósito) bloquearia esta
+  // limpeza geral se não saísse antes.
+  await prisma.propertyValidationRequest.deleteMany({
+    where: { organizationId: { in: idsOrgs } },
+  });
+  await prisma.propertyValidationBatch.deleteMany({
+    where: { organizationId: { in: idsOrgs } },
+  });
   await prisma.person.deleteMany({ where: { organizationId: { in: idsOrgs } } });
   await prisma.property.deleteMany({
     where: {
@@ -1113,6 +1132,41 @@ async function main() {
       name: "Cliente E2E Exclusão Definitiva",
       roles: ["CLIENT"],
     },
+  });
+
+  // Fase 145 — proprietário com e-mail, vinculado a um imóvel próprio
+  // (nunca o mesmo de arquivamento/exclusão acima: aquele é arquivado/
+  // excluído por outros specs, e "Solicitar validação" precisa de um
+  // imóvel sempre ativo).
+  await prisma.person.upsert({
+    where: { id: IDS_E2E.pessoaProprietarioValidacaoOrgA },
+    update: { name: "Proprietário E2E Validação", email: "proprietario-validacao-a@e2e.test" },
+    create: {
+      id: IDS_E2E.pessoaProprietarioValidacaoOrgA,
+      organizationId: orgA.organization.id,
+      name: "Proprietário E2E Validação",
+      email: "proprietario-validacao-a@e2e.test",
+      roles: ["OWNER"],
+    },
+  });
+  await garantirImovel({
+    id: IDS_E2E.imovelValidacaoOrgA,
+    organizationId: orgA.organization.id,
+    title: "Casa E2E Validação de Proprietário",
+  });
+  await prisma.property.updateMany({
+    where: { id: IDS_E2E.imovelValidacaoOrgA, organizationId: orgA.organization.id },
+    data: { ownerId: IDS_E2E.pessoaProprietarioValidacaoOrgA, archivedAt: null, archivedByMemberId: null },
+  });
+  // Idempotente de verdade: o spec de regressão de hidratação clica em
+  // "Solicitar validação" de propósito — sem isto, a SEGUNDA execução da
+  // suíte completa encontraria uma solicitação já em aberto e o clique
+  // seria recusado, quebrando o determinismo do teste.
+  await prisma.propertyValidationRequest.deleteMany({
+    where: { organizationId: orgA.organization.id, propertyId: IDS_E2E.imovelValidacaoOrgA },
+  });
+  await prisma.propertyValidationBatch.deleteMany({
+    where: { organizationId: orgA.organization.id, ownerId: IDS_E2E.pessoaProprietarioValidacaoOrgA },
   });
 
   // Homologação final — BROKER da Org A: usuário/vínculo fixos, senha
