@@ -235,8 +235,9 @@ test.describe("responsividade", () => {
 
     // Ícones de rede não disputam espaço com o telefone na barra.
     await expect(noTopo(page, "instagram")).toBeHidden();
-    // Mas continuam alcançáveis pelo menu.
+    // Mas continuam alcançáveis pelo menu, recolhidas atrás de "Redes sociais".
     await page.getByRole("button", { name: "Abrir menu" }).click();
+    await page.getByRole("button", { name: "Redes sociais" }).click();
     await expect(page.locator("[data-canal-menu='instagram']")).toBeVisible();
     await expect(page.locator("[data-canal-menu='tiktok']")).toBeVisible();
     // E o que está só no rodapé NÃO vaza para o menu do topo.

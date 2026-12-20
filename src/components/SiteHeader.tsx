@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { IconeMenu, IconeFechar, IconeCoracao } from "@/components/icons";
+import { IconeMenu, IconeFechar, IconeCoracao, IconeChevronBaixo } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { larguraCaixaLogo } from "@/lib/logo";
 import { BarraContatoTopo } from "@/components/BarraContatoTopo";
@@ -86,6 +86,7 @@ export function SiteHeader({
   estiloBarraTopo?: EstiloBarraTopo | null;
 }) {
   const [aberto, setAberto] = useState(false);
+  const [redesAbertas, setRedesAbertas] = useState(false);
   const altura = logoAltura && logoAltura > 0 ? logoAltura : 48;
   const largura = larguraCaixaLogo(altura);
   const headerRef = useRef<HTMLElement>(null);
@@ -304,22 +305,37 @@ export function SiteHeader({
                   WhatsApp não se repetem aqui — a barra já os mostra em
                   qualquer largura. */}
               {canaisTopo.filter((c) => c.tipo === "REDE").length > 0 && (
-                <div className="mt-1 flex flex-col gap-1 border-t pt-2">
-                  {canaisTopo
-                    .filter((c) => c.tipo === "REDE")
-                    .map((canal) => (
-                      <a
-                        key={canal.chave}
-                        href={canal.href}
-                        data-canal-menu={canal.chave}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-md px-2 py-2.5 text-base font-medium text-gray-700"
-                        onClick={() => setAberto(false)}
-                      >
-                        {canal.rotulo}
-                      </a>
-                    ))}
+                <div className="mt-1 border-t pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setRedesAbertas((r) => !r)}
+                    aria-expanded={redesAbertas}
+                    className="flex w-full items-center justify-between rounded-md px-2 py-2.5 text-base font-medium text-gray-700"
+                  >
+                    Redes sociais
+                    <IconeChevronBaixo
+                      className={`size-4 shrink-0 transition-transform ${redesAbertas ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                  {redesAbertas && (
+                    <div className="flex flex-col gap-1">
+                      {canaisTopo
+                        .filter((c) => c.tipo === "REDE")
+                        .map((canal) => (
+                          <a
+                            key={canal.chave}
+                            href={canal.href}
+                            data-canal-menu={canal.chave}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded-md px-2 py-2.5 text-base font-medium text-gray-700"
+                            onClick={() => setAberto(false)}
+                          >
+                            {canal.rotulo}
+                          </a>
+                        ))}
+                    </div>
+                  )}
                 </div>
               )}
             </nav>
