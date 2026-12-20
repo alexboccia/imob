@@ -11,8 +11,14 @@ import {
   excluirImovelDefinitivamente,
 } from "@/app/app/imoveis/actions";
 import { GerenciarArquivamentoRegistro } from "@/components/admin/GerenciarArquivamentoRegistro";
-import { SolicitarValidacaoButton } from "@/components/admin/SolicitarValidacaoButton";
 import { solicitarValidacaoAoProprietario } from "@/app/app/imoveis/[id]/validacao-actions";
+import {
+  vincularProprietario,
+  desvincularProprietario,
+} from "@/app/app/imoveis/[id]/proprietario-actions";
+import { ProprietarioImovelCard } from "@/components/admin/imoveis/ProprietarioImovelCard";
+import { STATUS_CONCLUIDOS } from "@/lib/validacao-imovel/elegibilidade";
+import { formatarDataNoFuso } from "@/lib/fuso-horario";
 import { buscarOpcoesCaracteristicas } from "@/lib/caracteristicas";
 import { buscarOpcoesTiposImovel } from "@/lib/tipos-imovel";
 import { listarOpcoesEmpreendimento } from "@/lib/empreendimento-consultas";
@@ -24,7 +30,7 @@ import { hasModule } from "@/lib/entitlements";
 import { Card, CardContent } from "@/components/ui/card";
 import { CabecalhoSecao } from "@/components/admin/ui/CabecalhoSecao";
 import { EstadoVazio } from "@/components/admin/ui/EstadoVazio";
-import { Handshake, UserSearch } from "lucide-react";
+import { Handshake, UserSearch, UserRound } from "lucide-react";
 import { InteresseImovelItem } from "@/components/admin/InteresseImovelItem";
 import { RecomendacaoClienteItem } from "@/components/admin/RecomendacaoClienteItem";
 import { buscarClientesCompativeis } from "@/lib/property-matching";
@@ -86,6 +92,8 @@ export default async function EditarImovelPage({
     config,
     branding,
     organization,
+    pessoasDisponiveis,
+    ultimaValidacao,
   ] = await Promise.all([
     withOrganization(organizationId, () =>
       Promise.all([
@@ -100,6 +108,10 @@ export default async function EditarImovelPage({
             // Fase 42 — escopado também pela organização, como os demais
             // modelos do tenant.
             nearbyPlaces: { where: { organizationId }, orderBy: { order: "asc" } },
+            // Fase 145.1 — "seção Proprietário". `include` sem `select`
+            // já traz TODO escalar (inclusive ownerId); isto só soma o
+            // nome/contato de quem ownerId aponta, sem query separada.
+            owner: { select: { id: true, name: true, email: true, phone: true } },
           },
         }),
         buscarOpcoesCaracteristicas(organizationId),
@@ -239,6 +251,28 @@ export default async function EditarImovelPage({
     buscarConfiguracaoContato(organizationId),
     buscarBranding(organizationId),
     prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true, slug: true } }),
+    // Fase 145.1 — lista pré-carregada para o Combobox de "Proprietário"
+    // (mesmo padrão de RelacionarImovelForm.tsx: filtro local, sem busca
+    // por tecla no servidor). Pessoas arquivadas ficam de fora — a ação
+    // de vincular também recusa uma pessoa arquivada, isto só evita
+    // oferecê-la na lista.
+    withOrganization(organizationId, () =>
+      prisma.person.findMany({
+        where: { organizationId, archivedAt: null },
+        select: { id: true, name: true, email: true, phone: true },
+        orderBy: { name: "asc" },
+      })
+    ),
+    // Última validação CONCLUÍDA (aprovada pelo corretor, não só
+    // respondida pelo proprietário) — exibida como "Última confirmação
+    // em" no card de Proprietário.
+    withOrganization(organizationId, () =>
+      prisma.propertyValidationRequest.findFirst({
+        where: { organizationId, propertyId: id, status: { in: [...STATUS_CONCLUIDOS] } },
+        orderBy: { reviewedAt: "desc" },
+        select: { reviewedAt: true },
+      })
+    ),
   ]);
 
   if (!imovel) notFound();
@@ -355,24 +389,24 @@ export default async function EditarImovelPage({
           // Mesmo componente/lógica de sempre (confirmação, permissão
           // de arquivar/excluir) — só muda ONDE renderiza (cabeçalho
           // novo em vez do CabecalhoPagina antigo).
+          //
+          // Fase 145.1 — "Solicitar validação ao proprietário" SAIU
+          // daqui: migrou para dentro de ProprietarioImovelCard (seção
+          // "Proprietário", abaixo), que é onde faz sentido ele morar
+          // agora que existe uma tela pra ver/editar quem é o
+          // proprietário — só aparece junto do nome/e-mail de quem a
+          // solicitação de fato vai endereçar.
           acoesArquivamento: (
-            <>
-              <GerenciarArquivamentoRegistro
-                entidadeLabel="imóvel"
-                nomeDoRegistro={imovel.title}
-                arquivadoEm={imovel.archivedAt ? imovel.archivedAt.toISOString() : null}
-                podeArquivar={temPapel(papel, PAPEIS_ARQUIVAMENTO)}
-                podeExcluirDefinitivamente={temPapel(papel, PAPEIS_EXCLUSAO_DEFINITIVA)}
-                acaoArquivar={arquivarImovel.bind(null, imovel.id)}
-                acaoRestaurar={restaurarImovel.bind(null, imovel.id)}
-                acaoExcluir={excluirImovelDefinitivamente.bind(null, imovel.id)}
-              />
-              {!imovel.archivedAt && (
-                <SolicitarValidacaoButton
-                  action={solicitarValidacaoAoProprietario.bind(null, imovel.id)}
-                />
-              )}
-            </>
+            <GerenciarArquivamentoRegistro
+              entidadeLabel="imóvel"
+              nomeDoRegistro={imovel.title}
+              arquivadoEm={imovel.archivedAt ? imovel.archivedAt.toISOString() : null}
+              podeArquivar={temPapel(papel, PAPEIS_ARQUIVAMENTO)}
+              podeExcluirDefinitivamente={temPapel(papel, PAPEIS_EXCLUSAO_DEFINITIVA)}
+              acaoArquivar={arquivarImovel.bind(null, imovel.id)}
+              acaoRestaurar={restaurarImovel.bind(null, imovel.id)}
+              acaoExcluir={excluirImovelDefinitivamente.bind(null, imovel.id)}
+            />
           ),
           urlPublica: urlAnuncio,
           kitDivulgacao: (
@@ -421,6 +455,34 @@ export default async function EditarImovelPage({
           codigoImovelPrefixo: config.codigoImovelPrefixo,
         }}
       />
+
+      {/* Fase 145.1 — seção PRÓPRIA, fora de <ImovelForm>/<form>: o
+          card tem seus próprios <form> (vincular/desvincular/solicitar
+          validação), que não podem ficar aninhados dentro do <form>
+          grande do imóvel sem reproduzir a mesma classe de bug de
+          hidratação já corrigida na Fase 145 (ver o comentário em
+          ImovelForm.tsx). Por isso também fica fisicamente DEPOIS de
+          "Fotos e mídia" na página — mesma ordem do pill correspondente
+          em SECOES_IMOVEL (imovel-navegacao.ts). */}
+      <section id="secao-proprietario" className="min-w-0 scroll-mt-20 space-y-4">
+        <CabecalhoSecao
+          icone={UserRound}
+          titulo="Proprietário"
+          descricao="Quem deve confirmar periodicamente as informações deste imóvel."
+          tom="azul"
+        />
+        <ProprietarioImovelCard
+          proprietario={imovel.owner}
+          ultimaValidacaoConcluidaEm={
+            ultimaValidacao?.reviewedAt ? formatarDataNoFuso(ultimaValidacao.reviewedAt, fuso) : null
+          }
+          pessoasDisponiveis={pessoasDisponiveis}
+          acaoVincular={vincularProprietario.bind(null, imovel.id)}
+          acaoDesvincular={desvincularProprietario.bind(null, imovel.id)}
+          acaoSolicitarValidacao={solicitarValidacaoAoProprietario.bind(null, imovel.id)}
+          imovelArquivado={Boolean(imovel.archivedAt)}
+        />
+      </section>
 
       {/* Fase 80 — ordem espelha a ficha do cliente (Fase 79): o que o
           algoritmo recomenda vem antes da decisão de relacionar. Aqui é

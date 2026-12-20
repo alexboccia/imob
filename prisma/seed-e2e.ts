@@ -162,6 +162,9 @@ export const IDS_E2E = {
   // nenhum outro spec já ter cadastrado um.
   imovelValidacaoOrgA: "e2e-imovel-validacao-a",
   pessoaProprietarioValidacaoOrgA: "e2e-pessoa-proprietario-validacao-a",
+  // Fase 145.1 — vinculação de proprietário: imóvel SEM owner preset,
+  // dedicado (nunca o mesmo de imovelValidacaoOrgA, que já nasce vinculado).
+  imovelVinculoProprietarioOrgA: "e2e-imovel-vinculo-proprietario-a",
   imovelExclusaoOrgA: "e2e-imovel-exclusao-a",
   pessoaExclusaoOrgA: "e2e-pessoa-exclusao-a",
   // Homologação final — BROKER dedicado da Org A (a org não tinha nenhum
@@ -1167,6 +1170,23 @@ async function main() {
   });
   await prisma.propertyValidationBatch.deleteMany({
     where: { organizationId: orgA.organization.id, ownerId: IDS_E2E.pessoaProprietarioValidacaoOrgA },
+  });
+
+  // Fase 145.1 — imóvel DEDICADO para o spec de vinculação de
+  // proprietário (vincular-proprietario.spec.ts), SEM owner preset: o
+  // teste precisa do estado "nenhum proprietário vinculado" sempre que a
+  // suíte roda, nunca o de imovelValidacaoOrgA (que já nasce vinculado,
+  // usado por outro spec). Reaproveita a MESMA pessoa de
+  // pessoaProprietarioValidacaoOrgA como candidata a vincular — uma
+  // pessoa pode ser dona de mais de um imóvel, nenhum conflito.
+  await garantirImovel({
+    id: IDS_E2E.imovelVinculoProprietarioOrgA,
+    organizationId: orgA.organization.id,
+    title: "Casa E2E Vínculo de Proprietário",
+  });
+  await prisma.property.updateMany({
+    where: { id: IDS_E2E.imovelVinculoProprietarioOrgA, organizationId: orgA.organization.id },
+    data: { ownerId: null, archivedAt: null, archivedByMemberId: null },
   });
 
   // Homologação final — BROKER da Org A: usuário/vínculo fixos, senha

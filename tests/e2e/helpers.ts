@@ -417,6 +417,9 @@ export const IDS_E2E = {
   // literais iguais, nunca compartilhado por import).
   imovelValidacaoOrgA: "e2e-imovel-validacao-a",
   pessoaProprietarioValidacaoOrgA: "e2e-pessoa-proprietario-validacao-a",
+  // Fase 145.1 — imóvel SEM owner preset, dedicado a
+  // vincular-proprietario.spec.ts (mesma convenção acima).
+  imovelVinculoProprietarioOrgA: "e2e-imovel-vinculo-proprietario-a",
   membroBrokerOrgA: "e2e-membro-broker-a",
   imovelBloqueadoOrgA: "e2e-imovel-bloqueado-a",
   pessoaBloqueadaOrgA: "e2e-pessoa-bloqueada-a",

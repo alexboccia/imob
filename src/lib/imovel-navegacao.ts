@@ -6,6 +6,7 @@ import {
   Ruler,
   ListChecks,
   Images,
+  UserRound,
 } from "lucide-react";
 
 // Redesign da tela de edição de imóvel — as 7 seções da navegação
@@ -23,9 +24,20 @@ export const SECOES_IMOVEL = [
   { id: "secao-caracteristicas", rotulo: "Características", icone: ListChecks },
   // "Materiais de apresentação" e "O que tem por perto" continuam
   // montadas logo depois desta seção (nenhum campo/seção foi removido),
-  // só não ganharam item próprio na barra — a autorização especificou
-  // exatamente estes 7 nomes, nem mais nem menos.
+  // só não ganharam item próprio na barra — a autorização original
+  // especificou exatamente estes 7 nomes, nem mais nem menos.
   { id: "secao-fotos", rotulo: "Fotos e mídia", icone: Images },
+  // Fase 145.1 — 8º item, autorizado explicitamente por uma fase
+  // posterior à que fixou os 7 acima. Fica FORA de ImovelForm.tsx (e,
+  // por tabela, fisicamente depois de "Fotos e mídia" na página, nunca
+  // entre as outras 7): seu próprio <form> de vincular/desvincular não
+  // pode ficar aninhado dentro do <form> grande do imóvel sem reproduzir
+  // a mesma classe de bug de hidratação já corrigida na Fase 145 (ver
+  // ImovelForm.tsx). A ordem física na página casa com a ordem nesta
+  // lista de propósito — sem isso, clicar no pill "Proprietário" rolaria
+  // pra um ponto da página fora de sequência com os vizinhos dele na
+  // barra, o que seria confuso mesmo sem quebrar nada.
+  { id: "secao-proprietario", rotulo: "Proprietário", icone: UserRound },
 ] as const;
 
 export type SecaoImovelId = (typeof SECOES_IMOVEL)[number]["id"];
