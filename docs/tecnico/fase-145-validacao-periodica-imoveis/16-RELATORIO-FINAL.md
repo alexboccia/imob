@@ -104,7 +104,8 @@ Playwright.
 
 ## Hash do commit
 
-A ser preenchido após o `git push` desta fase (ver mensagem de commit).
+`7c54991` — "feat(validacao-imoveis): conclui Fases 145-C e 145-D
+(aprovação administrativa e automação)". Fase 145-B original: `fcc09c4`.
 
 ## Resultado do deploy
 
