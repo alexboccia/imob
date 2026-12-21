@@ -10,6 +10,8 @@ import { CartaoEstatistica, GradeEstatisticas } from "@/components/admin/ui/Cart
 import { DataTable } from "@/components/admin/data-table/DataTable";
 import { FiltroDropdown } from "@/components/admin/data-table/FiltroDropdown";
 import { STATUS_VALIDACAO_LABEL } from "@/lib/validacao-imovel/rotulos";
+import { buscarFusoOrganizacao } from "@/lib/fuso-organizacao";
+import { formatarDataNoFuso } from "@/lib/fuso-horario";
 import { PeriodoFiltro } from "./PeriodoFiltro";
 import { validacaoImoveisColumns, type ValidacaoImovelRow } from "./columns";
 
@@ -74,6 +76,8 @@ export default async function ValidacaoImoveisPage({
     return base;
   });
 
+  const fuso = await buscarFusoOrganizacao(organizationId);
+
   const [
     requests,
     totalCount,
@@ -133,8 +137,17 @@ export default async function ValidacaoImoveisPage({
     imovelTitulo: r.property.title,
     proprietarioNome: r.batch.owner.name,
     responsavelNome: r.responsibleMember?.user.name ?? null,
-    createdAt: r.createdAt.toISOString(),
-    updatedAt: r.updatedAt.toISOString(),
+    // Fase 145 (hidratação) — formatado AQUI, no servidor, com o fuso
+    // explícito da organização, nunca `new Date(...).toLocaleDateString()`
+    // sem timeZone dentro do cell renderer: o runtime do servidor e o do
+    // navegador podem ter fusos padrão diferentes, e uma data perto da
+    // meia-noite muda de dia conforme o fuso — produzindo um texto
+    // diferente entre SSR e hidratação (erro #418 do React, reproduzido
+    // de verdade em produção com dados reais desta fase). Mesmo
+    // comentário já existe em fuso-horario.ts, só não tinha sido seguido
+    // aqui ainda.
+    createdAt: formatarDataNoFuso(r.createdAt, fuso),
+    updatedAt: formatarDataNoFuso(r.updatedAt, fuso),
     status: r.status,
   }));
 

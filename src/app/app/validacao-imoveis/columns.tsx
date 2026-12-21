@@ -56,14 +56,16 @@ export const validacaoImoveisColumns: DataTableColumn<ValidacaoImovelRow>[] = [
       row.original.responsavelNome ?? <span className="text-muted-foreground">—</span>,
   },
   {
+    // Já formatado em page.tsx (formatarDataNoFuso, com o fuso explícito
+    // da organização) — nunca formatar aqui dentro do cell renderer, ver
+    // o comentário lá: formatar sem timeZone explícito quebra hidratação
+    // (servidor e navegador podem ter fuso padrão diferente).
     accessorKey: "createdAt",
     header: "Solicitado em",
-    cell: ({ row }) => new Date(row.original.createdAt).toLocaleDateString("pt-BR"),
   },
   {
     accessorKey: "updatedAt",
     header: "Última atualização",
-    cell: ({ row }) => new Date(row.original.updatedAt).toLocaleDateString("pt-BR"),
   },
   {
     accessorKey: "status",
