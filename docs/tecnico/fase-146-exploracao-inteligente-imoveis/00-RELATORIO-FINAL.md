@@ -222,4 +222,37 @@ produção (Turbopack, banco de teste), confirmando:
 
 ## 11. Commit, push, deploy e homologação
 
-Ver seção final deste documento (atualizada após a publicação).
+- **Commit**: `f4d9851` (implementação) — enviado para `origin/main`.
+- **Deploy**: confirmado pelo proprietário da conta na DigitalOcean.
+  Migration aditiva aplicada automaticamente pelo Job de pre-deploy
+  (`imob2`), sem intervenção manual.
+- **Smoke test pós-deploy**: `/app/configuracoes` confirmado exibindo a
+  nova seção "Exploração de imóveis" em produção, sem erro de página.
+- **Habilitada exclusivamente na organização Demo** (Boccia/Altiora
+  Imóveis), com as 4 categorias marcadas — "Condomínios" simplesmente
+  não aparece no site (nenhum imóvel da Boccia está vinculado a um
+  Development), confirmando que a regra "categoria vazia não aparece"
+  funciona com dado real, não só em teste.
+- **Homologação real em produção**, com dados reais da organização
+  (não fictícios — a própria carteira da Boccia):
+  - Seção "Explore nossos imóveis" visível na Home pública
+    (`demo.syntaks.com.br/boccia`), cores do tema da organização
+    aplicadas corretamente (aba ativa na cor da marca).
+  - 3 abas (Bairros, Cidades, Tipos de imóvel) — "Condomínios" ausente
+    corretamente.
+  - "Ver todos os 19 bairros" expandiu para 19 chips.
+  - Clique em "Brooklin · São Paulo · 2" navegou para
+    `/imoveis?bairro=Brooklin&cidade=S%C3%A3o+Paulo` — a página de
+    resultados mostrou exatamente **2 imóveis encontrados**, ambos em
+    Brooklin, São Paulo, com o campo "Localização" da busca já
+    preenchido com "Brooklin".
+  - Mobile (390px): sem overflow horizontal, abas empilham/quebram
+    corretamente, troca para "Tipos de imóvel" mostrou "Apartamento ·
+    14" e "Casa · 6" — números reais da carteira da organização.
+  - Nenhum erro de página (`pageerror`) em nenhuma etapa.
+
+**Parecer final: GO.** Implementação, testes (unitários, integração e
+e2e), build, deploy e homologação em produção — todos confirmados.
+Único item fora do escopo desta fase: o bug pré-existente de
+`visibilidadePublica()` não filtrar `archivedAt` (seção 9), registrado
+como pendência para uma fase dedicada.
