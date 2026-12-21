@@ -58,6 +58,8 @@ type SearchParams = {
   tipo?: string | string[];
   cidade?: string;
   bairro?: string | string[];
+  // Fase 146 — id do Development (Condomínios na Home), nunca o nome.
+  empreendimento?: string;
   caracteristicas?: string | string[];
   precoMin?: string;
   precoMax?: string;
@@ -211,6 +213,12 @@ export default async function ListaImoveisPage({
       ...(params.lancamento === "1" ? { isLaunch: true } : {}),
       ...(params.destaque === "1" ? { isFeatured: true } : {}),
       ...(params.oportunidade === "1" ? { isOpportunity: true } : {}),
+      // Fase 146 — "Exploração de imóveis" (Home) linka condomínios por
+      // id, nunca por nome: Development é único por (organizationId,
+      // name), mas o id também fecha a porta pra um id de outro tenant
+      // virar filtro — nunca em memória, sempre dentro do `where` já
+      // escopado por organizationId (visibilidadePublica, acima).
+      ...(params.empreendimento ? { developmentId: params.empreendimento } : {}),
     };
 
     // Sem ordenação escolhida: a ordem padrão pública, a mesma que a

@@ -2202,6 +2202,20 @@ model OrganizationSettings {
   // de um estado desligado; limpo ao desligar.
   propertyValidationEnabledAt DateTime?
 
+  // -------------------------------------------------------------------
+  // Fase 146 — EXPLORAÇÃO INTELIGENTE DE IMÓVEIS (site público)
+  // -------------------------------------------------------------------
+  // Nasce DESLIGADA em toda organização (inclusive as já existentes) —
+  // mesma razão da Fase 145: publicar o código não pode, sozinho, mudar
+  // a aparência de um site já no ar.
+  exploreImoveisEnabled Boolean @default(false)
+  // Vocabulário fixo: "bairros" | "condominios" | "cidades" | "tipos"
+  // (ver CATEGORIAS_EXPLORACAO_VALIDAS em src/lib/exploracao-imoveis.ts).
+  // String[] em vez de 4 booleanos: a ORDEM de exibição das abas também
+  // é a ordem escolhida aqui, sem precisar de uma coluna extra só pra
+  // isso — e adicionar uma 5ª categoria no futuro não pede migration.
+  exploreImoveisCategorias String[] @default([])
+
   updatedAt DateTime @updatedAt
 
   @@map("organization_settings")

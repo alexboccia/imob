@@ -16,6 +16,8 @@ import { prisma } from "@/lib/prisma";
 import { buscarComissaoPadrao } from "@/app/app/configuracoes/comissao-actions";
 import { buscarConfiguracaoValidacaoImoveis } from "@/app/app/configuracoes/validacao-imoveis-actions";
 import { ValidacaoImoveisConfiguracaoForm } from "@/components/admin/ValidacaoImoveisConfiguracaoForm";
+import { buscarConfiguracaoExploracaoImoveis } from "@/lib/exploracao-imoveis";
+import { ExploracaoImoveisConfiguracaoForm } from "@/components/admin/ExploracaoImoveisConfiguracaoForm";
 
 export default async function ConfiguracoesPage() {
   const organizationId = await requireOrganizationId();
@@ -51,6 +53,7 @@ export default async function ConfiguracoesPage() {
     organizacao,
     comissaoPadrao,
     configuracaoValidacaoImoveis,
+    configuracaoExploracaoImoveis,
   ] = await withOrganization(organizationId, () =>
     Promise.all([
       buscarConfiguracaoContato(organizationId),
@@ -76,6 +79,7 @@ export default async function ConfiguracoesPage() {
       }),
       buscarComissaoPadrao(organizationId),
       buscarConfiguracaoValidacaoImoveis(organizationId),
+      buscarConfiguracaoExploracaoImoveis(organizationId),
     ])
   );
 
@@ -112,6 +116,8 @@ export default async function ConfiguracoesPage() {
       <ComissaoConfiguracaoForm percentualAtual={comissaoPadrao} />
 
       <ValidacaoImoveisConfiguracaoForm config={configuracaoValidacaoImoveis} />
+
+      <ExploracaoImoveisConfiguracaoForm config={configuracaoExploracaoImoveis} />
     </div>
   );
 }

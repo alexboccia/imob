@@ -17,6 +17,8 @@ import { buscarConfiguracaoContato } from "@/lib/configuracao-contato";
 import { buscarBranding } from "@/lib/branding";
 import { IMAGEM_HERO_PADRAO } from "@/lib/site-config";
 import { TITULO_SECAO, SECAO_DESTAQUES_TITULO } from "@/lib/site-typography";
+import { buscarConfiguracaoExploracaoImoveis, buscarSecoesExploracao } from "@/lib/exploracao-imoveis";
+import { ExploracaoImoveis } from "@/components/ExploracaoImoveis";
 import type { Prisma } from "@/generated/prisma/client";
 
 // Sem force-dynamic (removido do layout): as listas de imóveis desta
@@ -94,9 +96,8 @@ export default async function HomePage({
   // busca tudo para cortar em JavaScript. As fotos vêm no mesmo include
   // de sempre, então a seção não acrescenta uma cadeia de consultas por
   // card.
-  const [destaques, dadosFiltros, config, branding] = await withOrganization(
-    organizationId,
-    () =>
+  const [destaques, dadosFiltros, config, branding, configuracaoExploracao] =
+    await withOrganization(organizationId, () =>
       Promise.all([
         buscarImoveis(
           organizationId,
@@ -107,8 +108,19 @@ export default async function HomePage({
         buscarDadosFiltros(organizationId),
         buscarConfiguracaoContato(organizationId),
         buscarBranding(organizationId),
+        buscarConfiguracaoExploracaoImoveis(organizationId),
       ])
-  );
+    );
+
+  // Fase 146 — só consulta as categorias quando a organização de fato as
+  // habilitou: uma organização que nunca ligou "Exploração de imóveis"
+  // não paga as 1-4 consultas agregadas a cada carregamento da Home.
+  const secoesExploracao =
+    configuracaoExploracao.ativo && configuracaoExploracao.categorias.length > 0
+      ? await withOrganization(organizationId, () =>
+          buscarSecoesExploracao(organizationId, configuracaoExploracao.categorias)
+        )
+      : [];
 
   // Mesmo nome público que o header/footer e o <title> já usam (ver
   // [orgSlug]/layout.tsx): displayName quando configurado, senão o nome
@@ -183,6 +195,8 @@ export default async function HomePage({
           orgSlugFavorito={orgSlug}
         />
       )}
+
+      <ExploracaoImoveis secoes={secoesExploracao} basePath={basePath} />
 
       <SecaoCaptacao
         basePath={basePath}
