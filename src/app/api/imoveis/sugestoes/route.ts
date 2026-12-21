@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { visibilidadePublica } from "@/lib/visibilidade-imovel";
 import { getOrganizationBySlug } from "@/lib/tenant";
 import { withOrganization } from "@/lib/tenant-context";
 import { normalizarBusca } from "@/lib/pagination";
@@ -37,8 +38,7 @@ export async function GET(request: NextRequest) {
   const sugestoes = await withOrganization(organizationId, () =>
     prisma.property.findMany({
       where: {
-        organizationId,
-        status: "AVAILABLE",
+        ...visibilidadePublica(organizationId),
         OR: [
           { title: { contains: busca, mode: "insensitive" } },
           { neighborhood: { contains: busca, mode: "insensitive" } },

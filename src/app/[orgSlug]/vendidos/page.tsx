@@ -39,7 +39,10 @@ export default async function VendidosAlugadosPage({
   const basePath = resolverBasePath(orgSlug);
   const imoveis = await withOrganization(organizationId, () =>
     prisma.property.findMany({
-      where: { organizationId, status: { in: ["SOLD", "RENTED"] } },
+      // Fase 147 — archivedAt: null, mesma regra de visibilidadePublica
+      // (não reaproveitada aqui tal qual porque o status é outro:
+      // vendidos/alugados, não AVAILABLE).
+      where: { organizationId, status: { in: ["SOLD", "RENTED"] }, archivedAt: null },
       orderBy: { updatedAt: "desc" },
       take: 30,
       include: {

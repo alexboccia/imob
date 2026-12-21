@@ -199,6 +199,27 @@ describe("elegibilidade pública", () => {
     const ocupacao = await buscarOcupacaoVitrine(cenario.organization.id);
     expect(ocupacao.find((o) => o.posicao === 2)?.imovel?.id).toBe(imovel.id);
   });
+
+  test("Fase 147 (bug real): arquivar não muda status, mas some da vitrine mesmo assim", async () => {
+    const cenario = await novoCenario();
+    const imovel = await imovelDisponivel(cenario, "Arquivado depois");
+    await definirPosicao(cenario, imovel.id, 3);
+    expect(await idsDaHome(cenario.organization.id)).toHaveLength(1);
+
+    // Arquivar (como `arquivarImovel` realmente faz) só grava archivedAt
+    // — nunca muda status. Antes da Fase 147, isso bastava pra continuar
+    // aparecendo na vitrine, já que a elegibilidade só olhava `status`.
+    await prisma.property.updateMany({
+      where: { id: imovel.id, organizationId: cenario.organization.id },
+      data: { archivedAt: new Date() },
+    });
+    const depois = await prisma.property.findFirstOrThrow({
+      where: { id: imovel.id, organizationId: cenario.organization.id },
+    });
+    expect(depois.status).toBe("AVAILABLE");
+
+    expect(await idsDaHome(cenario.organization.id)).toHaveLength(0);
+  });
 });
 
 describe("isolamento entre imobiliárias", () => {

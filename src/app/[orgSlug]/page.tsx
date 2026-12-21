@@ -19,6 +19,7 @@ import { IMAGEM_HERO_PADRAO } from "@/lib/site-config";
 import { TITULO_SECAO, SECAO_DESTAQUES_TITULO } from "@/lib/site-typography";
 import { buscarConfiguracaoExploracaoImoveis, buscarSecoesExploracao } from "@/lib/exploracao-imoveis";
 import { ExploracaoImoveis } from "@/components/ExploracaoImoveis";
+import { visibilidadePublica } from "@/lib/visibilidade-imovel";
 import type { Prisma } from "@/generated/prisma/client";
 
 // Sem force-dynamic (removido do layout): as listas de imóveis desta
@@ -101,7 +102,7 @@ export default async function HomePage({
       Promise.all([
         buscarImoveis(
           organizationId,
-          { homeHighlightPosition: { not: null }, status: "AVAILABLE" },
+          { homeHighlightPosition: { not: null }, ...visibilidadePublica(organizationId) },
           MAX_DESTAQUES_HOME,
           { homeHighlightPosition: "asc" }
         ),
@@ -137,7 +138,7 @@ export default async function HomePage({
   const geral = temVitrine
     ? []
     : await withOrganization(organizationId, () =>
-        buscarImoveis(organizationId, { status: "AVAILABLE" }, 6)
+        buscarImoveis(organizationId, visibilidadePublica(organizationId), 6)
       );
 
   // Imagem configurável por organização (Configurações → Identidade

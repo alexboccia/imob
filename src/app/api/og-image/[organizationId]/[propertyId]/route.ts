@@ -28,6 +28,7 @@ export async function GET(
       where: { id: propertyId, organizationId },
       select: {
         status: true,
+        archivedAt: true,
         media: {
           where: { type: "PHOTO" },
           orderBy: [{ isCover: "desc" }, { order: "asc" }],
@@ -42,7 +43,7 @@ export async function GET(
   // DRAFT/INACTIVE ou de outra organização não tem foto exposta aqui,
   // exatamente como não tem ficha pública (seção 25: metadata não pode
   // tornar acessível o que a página pública já esconde).
-  if (!imovel || !fichaEhPublica(imovel.status)) {
+  if (!imovel || !fichaEhPublica(imovel.status, imovel.archivedAt)) {
     return NextResponse.json({ erro: "Não encontrado." }, { status: 404 });
   }
 

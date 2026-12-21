@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
+import { visibilidadePublica } from "@/lib/visibilidade-imovel";
 import { getOrganizationBySlug } from "@/lib/tenant";
 import { withOrganization } from "@/lib/tenant-context";
 import { resolverBasePath } from "@/lib/site-url";
@@ -152,13 +153,13 @@ export default async function PerfilCorretorPage({
     const corretor = resolverCorretorPublico(membro);
     if (!membro || !corretor) return { corretor: null, imoveis: [] };
 
-    // Mesmo critério público do resto do site: só AVAILABLE. Rascunho,
-    // inativo, reservado, vendido e alugado não aparecem aqui pela mesma
-    // razão que não aparecem na listagem.
+    // Mesmo critério público do resto do site (visibilidadePublica): só
+    // AVAILABLE e não arquivado. Rascunho, inativo, reservado, vendido,
+    // alugado e arquivado não aparecem aqui pela mesma razão que não
+    // aparecem na listagem.
     const imoveis = await prisma.property.findMany({
       where: {
-        organizationId,
-        status: "AVAILABLE",
+        ...visibilidadePublica(organizationId),
         responsibleMemberId: membro.id,
       },
       select: {

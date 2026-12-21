@@ -375,6 +375,26 @@ describe("outras unidades do mesmo empreendimento", () => {
     expect(outras.map((u) => u.title)).toEqual(["Publica"]);
   });
 
+  test("Fase 147 (bug real): unidade arquivada com status AVAILABLE não é mais 'outra unidade'", async () => {
+    const cenario = await novoCenario();
+    const alpha = await empreendimentoDireto(cenario, "Alpha");
+    const atual = await unidade(cenario, { developmentId: alpha.id, titulo: "Alpha 1" });
+    const arquivada = await unidade(cenario, {
+      developmentId: alpha.id,
+      titulo: "Alpha 2",
+      status: "AVAILABLE",
+    });
+    // Arquivar (como `arquivarImovel` realmente faz) nunca muda status —
+    // antes da Fase 147, isso bastava pra continuar listada aqui.
+    await prisma.property.updateMany({
+      where: { id: arquivada.id, organizationId: cenario.organization.id },
+      data: { archivedAt: new Date() },
+    });
+
+    const outras = await buscarOutrasUnidades(cenario.organization.id, alpha.id, atual.id);
+    expect(outras).toHaveLength(0);
+  });
+
   test("limita no banco e devolve UM a mais, para a tela saber que há mais", async () => {
     const cenario = await novoCenario();
     const alpha = await empreendimentoDireto(cenario, "Alpha");

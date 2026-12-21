@@ -190,7 +190,7 @@ export async function generateMetadata({
     buscarImovel(id, organizationId)
   );
 
-  if (!imovel || !fichaEhPublica(imovel.status)) {
+  if (!imovel || !fichaEhPublica(imovel.status, imovel.archivedAt)) {
     return {};
   }
 
@@ -265,7 +265,7 @@ export default async function DetalheImovelPage({
     await withOrganization(organizationId, async () => {
       const imovel = await buscarImovel(id, organizationId);
 
-      if (!imovel || !fichaEhPublica(imovel.status)) {
+      if (!imovel || !fichaEhPublica(imovel.status, imovel.archivedAt)) {
         notFound();
       }
 

@@ -142,4 +142,21 @@ describe("buscarVizinhosPublicos", () => {
     const recente = await imovel(org, dia(3));
     expect(await vizinhos(org, reservado)).toEqual({ anteriorId: recente.id, proximoId: antigo.id });
   });
+
+  test("Fase 147 (bug real): arquivado com status AVAILABLE nunca é vizinho, mesmo sem mudar status", async () => {
+    const org = await novaOrganizacao();
+    const antigo = await imovel(org, dia(1));
+    const arquivado = await imovel(org, dia(2));
+    // Arquivar (como `arquivarImovel` realmente faz) nunca muda status —
+    // antes da Fase 147, isso bastava pra continuar na sequência.
+    await prisma.property.updateMany({
+      where: { id: arquivado.id, organizationId: org },
+      data: { archivedAt: new Date() },
+    });
+    const recente = await imovel(org, dia(3));
+
+    expect(await ordemDaListagem(org)).toEqual([recente.id, antigo.id]);
+    expect(await vizinhos(org, recente)).toEqual({ anteriorId: null, proximoId: antigo.id });
+    expect(await vizinhos(org, antigo)).toEqual({ anteriorId: recente.id, proximoId: null });
+  });
 });

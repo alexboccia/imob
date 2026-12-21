@@ -7,13 +7,14 @@ import {
 } from "@/lib/vitrine-home";
 
 // ELEGIBILIDADE PÚBLICA — a mesma regra que o resto do site já usa para
-// decidir o que aparece: status AVAILABLE.
+// decidir o que aparece: status AVAILABLE e não arquivado (ver
+// visibilidadePublica() em visibilidade-imovel.ts).
 //
 // Estar selecionado e estar elegível são coisas SEPARADAS de propósito.
 // Um imóvel vendido continua guardando a posição que a imobiliária lhe
 // deu: ele some da vitrine enquanto não estiver disponível e volta se
 // voltar a estar, sem ninguém reconfigurar nada.
-const ELEGIVEL_PUBLICAMENTE = { status: "AVAILABLE" } as const;
+const ELEGIVEL_PUBLICAMENTE = { status: "AVAILABLE", archivedAt: null } as const;
 
 // =======================================================================
 // Vitrine editorial da Home — CONSULTAS

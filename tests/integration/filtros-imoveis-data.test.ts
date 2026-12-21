@@ -52,6 +52,26 @@ describe("buscarDadosFiltrosSemCache — cidades/bairros/tipos: tenant isolation
     expect(dados.bairros.map((b) => b.nome)).not.toContain("Bairro Rascunho");
   });
 
+  test("Fase 147 (bug real): imóvel arquivado com status AVAILABLE não contribui pro autocomplete público", async () => {
+    cenarioA = await criarCenario();
+    const imovel = await criarImovel({
+      organizationId: cenarioA.organization.id,
+      city: "Cidade Arquivada",
+      neighborhood: "Bairro Arquivado",
+      status: "AVAILABLE",
+    });
+    // Arquivar (como `arquivarImovel` realmente faz) nunca muda status —
+    // antes da Fase 147, isso bastava pra continuar aparecendo aqui.
+    await prisma.property.updateMany({
+      where: { id: imovel.id, organizationId: cenarioA.organization.id },
+      data: { archivedAt: new Date() },
+    });
+
+    const dados = await buscarDadosFiltrosSemCache(cenarioA.organization.id);
+    expect(dados.cidades).not.toContain("Cidade Arquivada");
+    expect(dados.bairros.map((b) => b.nome)).not.toContain("Bairro Arquivado");
+  });
+
   test("cada bairro é associado à cidade certa, mesmo com nomes de bairro repetidos entre cidades", async () => {
     cenarioA = await criarCenario();
     await criarImovel({

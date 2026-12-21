@@ -130,6 +130,7 @@ export async function buscarOutrasUnidades(
         developmentId,
         id: { not: imovelAtualId },
         status: "AVAILABLE",
+        archivedAt: null,
       },
       orderBy: { code: "asc" },
       take: limite + 1,

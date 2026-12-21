@@ -2,6 +2,7 @@ import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { tagFacetas } from "@/lib/cache-tags";
 import { nomePublicoDoCorretor } from "@/lib/perfil-publico-corretor";
+import { visibilidadePublica } from "@/lib/visibilidade-imovel";
 
 export type TipoComCategoria = {
   nome: string;
@@ -31,25 +32,25 @@ export async function buscarDadosFiltrosSemCache(organizationId: string) {
     catalogoTipos,
   ] = await Promise.all([
     prisma.property.findMany({
-      where: { organizationId, status: "AVAILABLE" },
+      where: visibilidadePublica(organizationId),
       select: { neighborhood: true, city: true },
       distinct: ["neighborhood", "city"],
       orderBy: { neighborhood: "asc" },
     }),
     prisma.property.findMany({
-      where: { organizationId, status: "AVAILABLE" },
+      where: visibilidadePublica(organizationId),
       select: { city: true },
       distinct: ["city"],
       orderBy: { city: "asc" },
     }),
     prisma.property.findMany({
-      where: { organizationId, status: "AVAILABLE" },
+      where: visibilidadePublica(organizationId),
       select: { type: true },
       distinct: ["type"],
       orderBy: { type: "asc" },
     }),
     prisma.property.findMany({
-      where: { organizationId, status: "AVAILABLE" },
+      where: visibilidadePublica(organizationId),
       select: { propertyFeatures: true, condoFeatures: true },
     }),
     prisma.propertyTypeOption.findMany({ where: { organizationId } }),

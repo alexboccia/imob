@@ -5,6 +5,7 @@ import { withOrganization } from "@/lib/tenant-context";
 import { getSiteUrl, resolverBasePath } from "@/lib/site-url";
 import { resolverOrigemPublicacao } from "@/lib/platform/organization-domain";
 import { caminhoPerfilCorretor } from "@/lib/perfil-publico-corretor";
+import { visibilidadePublica } from "@/lib/visibilidade-imovel";
 
 // sitemap.js é um "special Route Handler" — cacheado por padrão A MENOS
 // QUE use uma Request-time API (ver doc oficial de sitemap.js,
@@ -25,7 +26,8 @@ const LIMITE_IMOVEIS_NO_SITEMAP = 5000;
 // também fica fora: a própria busca/listagem pública não mostra imóveis
 // reservados hoje, então não faz sentido um crawler achar uma URL que
 // não aparece em nenhuma navegação normal do site.
-const STATUS_INCLUIDO_NO_SITEMAP = "AVAILABLE" as const;
+// A mesma regra de visibilidadePublica (status AVAILABLE + archivedAt
+// null — Fase 147) — nunca duplicada aqui como um segundo literal.
 
 // Páginas públicas estáticas (não-imóvel) de UMA organização. `construirUrl`
 // é injetado (não hardcoda getSiteUrl) — correção AU: sob domínio
@@ -53,7 +55,7 @@ async function entradasDaOrganizacao(
 ): Promise<MetadataRoute.Sitemap> {
   const imoveis = await withOrganization(organization.id, () =>
     prisma.property.findMany({
-      where: { organizationId: organization.id, status: STATUS_INCLUIDO_NO_SITEMAP },
+      where: visibilidadePublica(organization.id),
       select: { id: true, updatedAt: true },
       orderBy: { id: "asc" },
       take: LIMITE_IMOVEIS_NO_SITEMAP,
