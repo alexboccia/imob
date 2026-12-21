@@ -222,3 +222,15 @@
     padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
   }
 }
+
+/* A Home termina sempre na SecaoCaptacao (fundo tonalizado, única seção
+   que chega até a borda do rodapé). O rodapé é irmão do <main> no mesmo
+   layout compartilhado por toda página pública, e seu mt-16 cria um
+   respiro necessário para as demais páginas (listagem, ficha, contato
+   etc.) — mas na Home esse respiro abre uma faixa branca entre dois
+   fundos coloridos que deveriam se encostar. O layout não sabe qual
+   página está renderizando, então a decisão fica aqui, igual ao padrão
+   já usado acima para data-cta-imovel. */
+body:has([data-secao-captacao]) footer {
+  margin-top: 0;
+}
