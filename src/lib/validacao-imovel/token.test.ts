@@ -35,10 +35,10 @@ describe("token de validação — propriedades criptográficas", () => {
 describe("expiracaoValidacao", () => {
   afterEach(() => vi.useRealTimers());
 
-  test("vale 14 dias", () => {
+  test("vale 21 dias", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
-    expect(expiracaoValidacao().toISOString()).toBe("2026-01-15T00:00:00.000Z");
+    expect(expiracaoValidacao().toISOString()).toBe("2026-01-22T00:00:00.000Z");
   });
 });
 

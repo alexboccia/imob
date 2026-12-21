@@ -20,7 +20,14 @@ import { prisma } from "@/lib/prisma";
 // consome. Os tokens de User não precisam dessa distinção porque suas
 // páginas também não fazem nada só com o GET.
 
-const EXPIRACAO_VALIDACAO_DIAS = 14;
+// Fase 145.1 — 21 dias, não 14: precisa caber as DUAS opções de
+// lembrete (7 e 15 dias "antes do vencimento", ver
+// LEMBRETE_PRAZOS_VALIDOS/configuracao.ts) com folga real antes do
+// link expirar. Com 14 dias, "15 dias antes" era matematicamente
+// impossível (nunca dispara um lembrete 15 dias antes de um prazo de
+// só 14) — bug real, encontrado ao usar a própria tela de
+// configuração, não por teste automatizado.
+export const EXPIRACAO_VALIDACAO_DIAS = 21;
 
 export function expiracaoValidacao(): Date {
   return new Date(Date.now() + EXPIRACAO_VALIDACAO_DIAS * 24 * 60 * 60 * 1000);

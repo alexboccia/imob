@@ -531,9 +531,11 @@ export async function processarOrganizacoesComAutomacaoAtiva(
 
 /**
  * Lembretes — reenvia o MESMO e-mail (não um texto diferente) para
- * lotes enviados há `propertyValidationReminderDays` dias que o
- * proprietário ainda não respondeu (usedAt null) e que ainda não
- * receberam lembrete nenhum (reminderSentAt null). Marca
+ * lotes que vão expirar dentro de `propertyValidationReminderDays`
+ * dias (ver o rótulo "X dias antes" na tela de configurações — é
+ * antes do VENCIMENTO, não depois do envio) e cujo proprietário ainda
+ * não respondeu (usedAt null) e que ainda não receberam lembrete
+ * nenhum (reminderSentAt null). Marca
  * `reminderSentAt` SEMPRE que tenta, mesmo se o envio falhar — um
  * provedor fora do ar não pode virar um reenvio infinito a cada
  * execução do job.
@@ -559,8 +561,14 @@ export async function enviarLembretesPendentes(
   let lembretesEnviados = 0;
   for (const org of organizacoes) {
     if (lembretesEnviados >= MAX_LEMBRETES_POR_EXECUCAO) break;
-    const limiteSemResposta = new Date(
-      agora.getTime() - org.propertyValidationReminderDays * 24 * 60 * 60 * 1000
+    // Fase 145.1 — "X dias ANTES do vencimento" (rótulo da tela de
+    // configurações), não "X dias DEPOIS do envio": calculado a partir
+    // de `expiresAt`, não de `sentAt`. A versão anterior (sentAt + X <=
+    // agora) tornava a opção de 15 dias impossível de disparar, já que
+    // o link só valia 14 dias no total — bug real, corrigido junto com
+    // o aumento de EXPIRACAO_VALIDACAO_DIAS (ver token.ts).
+    const expiraDentroDe = new Date(
+      agora.getTime() + org.propertyValidationReminderDays * 24 * 60 * 60 * 1000
     );
 
     const lotesPendentes = await withOrganization(org.organizationId, () =>
@@ -569,8 +577,8 @@ export async function enviarLembretesPendentes(
           organizationId: org.organizationId,
           usedAt: null,
           reminderSentAt: null,
-          sentAt: { not: null, lte: limiteSemResposta },
-          expiresAt: { gt: agora },
+          sentAt: { not: null },
+          expiresAt: { gt: agora, lte: expiraDentroDe },
         },
         take: MAX_LEMBRETES_POR_EXECUCAO - lembretesEnviados,
         select: {

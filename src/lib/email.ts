@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
+import { EXPIRACAO_VALIDACAO_DIAS } from "@/lib/validacao-imovel/token";
 
 let clienteResend: Resend | null = null;
 
@@ -515,7 +516,7 @@ export async function enviarEmailValidacaoImovel({
     "",
     "Caso alguma informação tenha mudado, você poderá solicitar sua atualização. Nossa equipe analisará as alterações antes de atualizar os anúncios.",
     "",
-    `Este link é pessoal, expira em 14 dias e pode ser usado uma única vez.`,
+    `Este link é pessoal, expira em ${EXPIRACAO_VALIDACAO_DIAS} dias e pode ser usado uma única vez.`,
     "",
     "Agradecemos sua colaboração.",
     `Equipe ${nomeImobiliaria}.`,
@@ -543,7 +544,7 @@ export async function enviarEmailValidacaoImovel({
           Caso alguma informação tenha mudado, você poderá solicitar sua atualização. Nossa equipe analisará as alterações antes de atualizar os anúncios.
         </p>
         <p style="margin:0 0 24px;font-size:12px;color:#94a3b8;">
-          Este link é pessoal, expira em 14 dias e pode ser usado uma única vez.
+          Este link é pessoal, expira em ${EXPIRACAO_VALIDACAO_DIAS} dias e pode ser usado uma única vez.
         </p>
         <p style="margin:0;font-size:13px;color:#334155;">
           Agradecemos sua colaboração.<br />Equipe ${escaparHtml(nomeImobiliaria)}.

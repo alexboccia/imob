@@ -232,6 +232,49 @@ describe("Fase 145 — automação periódica (integração, banco real)", () =>
     expect(segundoLembrete.lembretesEnviados).toBe(0); // já foi, não reenvia.
   });
 
+  // Fase 145.1 — bug real encontrado usando a própria tela de
+  // configurações: "15 dias antes" nunca disparava, porque o link só
+  // valia 14 dias no total (impossível avisar 15 dias antes de um
+  // prazo de 14). Corrigido calculando o lembrete a partir de
+  // `expiresAt` (antes do vencimento), não de `sentAt` (depois do
+  // envio), e aumentando a validade do link pra 21 dias — este teste
+  // prova que a opção de 15 dias agora dispara de verdade.
+  test("lembrete de 15 dias antes do vencimento dispara (bug real: antes nunca disparava)", async () => {
+    const agora = new Date();
+    const { cenario } = await cenarioComImovelEDono(agora);
+    await ligarAutomacao({
+      organizationId: cenario.organization.id,
+      periodicidadeDias: 30,
+      enabledAt: agora,
+      lembreteAtivo: true,
+      lembretePrazoDias: 15,
+    });
+    const momentoEnvio = new Date(agora.getTime() + 31 * DIA_MS);
+    await processarOrganizacoesComAutomacaoAtiva(momentoEnvio);
+
+    const batch = await prisma.propertyValidationBatch.findFirstOrThrow({
+      where: { organizationId: cenario.organization.id },
+    });
+    // Mesmo racional do teste acima: expiresAt precisa estar na linha
+    // do tempo SIMULADA, não na real. Lote expira 20 dias depois do
+    // envio (dentro dos 21 dias de validade).
+    await prisma.propertyValidationBatch.update({
+      where: { id: batch.id },
+      data: { expiresAt: new Date(momentoEnvio.getTime() + 20 * DIA_MS) },
+    });
+
+    // Faltam exatamente 14 dias pro vencimento — dentro da janela de
+    // "15 dias antes" (ainda não entraria na janela de "7 dias antes").
+    const momentoLembrete = new Date(momentoEnvio.getTime() + 6 * DIA_MS);
+    const resultado = await enviarLembretesPendentes(momentoLembrete);
+    expect(resultado.lembretesEnviados).toBe(1);
+
+    const batchDepois = await prisma.propertyValidationBatch.findFirstOrThrow({
+      where: { id: batch.id },
+    });
+    expect(batchDepois.reminderSentAt).not.toBeNull();
+  });
+
   test("expiração: solicitação vencida sem resposta vira EXPIRADO", async () => {
     const agora = new Date();
     const { cenario } = await cenarioComImovelEDono(agora);
