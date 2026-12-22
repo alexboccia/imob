@@ -92,11 +92,51 @@ describe("salvarIntegracao — segurança", () => {
       formulario({ provider: "CRECI", enabled: "on", creci: "123456-F" })
     );
     expect(estado.success).toBe(true);
+    // A URL recém-gerada vem num campo próprio (urlFeedGerada), não
+    // embutida em `message` — é o que o componente usa pra mostrar um
+    // bloco persistente/copiável em vez de um toast que desaparece
+    // sozinho antes de dar tempo de copiar o link com o segredo.
+    expect(estado.urlFeedGerada).toContain("/api/integracoes/feed/CRECI/");
+    expect(estado.message).not.toContain("http");
 
     const integracoes = await buscarIntegracoesOrganizacao(cenario.organization.id);
     const creci = integracoes.find((i) => i.provider === "CRECI");
     expect(creci?.enabled).toBe(true);
     expect(creci?.temToken).toBe(true);
+  });
+
+  test("salvar sem rotacionar o token não retorna urlFeedGerada — a URL já foi mostrada antes", async () => {
+    cenario = await criarCenario({ role: "OWNER" });
+    autenticarComo(cenario);
+
+    await salvarIntegracao(
+      undefined as never,
+      formulario({ provider: "CRECI", enabled: "on", creci: "123456-F" })
+    );
+
+    const estadoSalvarDeNovo = await salvarIntegracao(
+      undefined as never,
+      formulario({ provider: "CRECI", enabled: "on", creci: "654321-F" })
+    );
+    expect(estadoSalvarDeNovo.success).toBe(true);
+    expect(estadoSalvarDeNovo.urlFeedGerada).toBeUndefined();
+  });
+
+  test("rotacionar o token gera uma nova urlFeedGerada", async () => {
+    cenario = await criarCenario({ role: "OWNER" });
+    autenticarComo(cenario);
+
+    const primeira = await salvarIntegracao(
+      undefined as never,
+      formulario({ provider: "CRECI", enabled: "on", creci: "123456-F" })
+    );
+
+    const rotacionada = await salvarIntegracao(
+      undefined as never,
+      formulario({ provider: "CRECI", enabled: "on", creci: "123456-F", rotacionarToken: "on" })
+    );
+    expect(rotacionada.urlFeedGerada).toContain("/api/integracoes/feed/CRECI/");
+    expect(rotacionada.urlFeedGerada).not.toBe(primeira.urlFeedGerada);
   });
 
   test("toda integração nova começa desabilitada por padrão — habilitar é sempre um ato explícito", async () => {

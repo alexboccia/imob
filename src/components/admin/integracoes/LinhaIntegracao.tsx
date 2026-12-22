@@ -9,7 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
 import { useActionToast } from "@/lib/use-action-toast";
 import { salvarIntegracao } from "@/app/app/configuracoes/integracoes-actions";
-import type { IntegracaoOrganizacao } from "@/app/app/configuracoes/integracoes-actions";
+import type {
+  IntegracaoOrganizacao,
+  EstadoSalvarIntegracao,
+} from "@/app/app/configuracoes/integracoes-actions";
 import type { ProvedorIntegracao } from "@/lib/integracoes/provedores";
 
 export function LinhaIntegracao({
@@ -19,13 +22,30 @@ export function LinhaIntegracao({
   provedor: ProvedorIntegracao;
   config: IntegracaoOrganizacao;
 }) {
-  const [estado, formAction, pendente] = useActionState(salvarIntegracao, ESTADO_INICIAL_ACAO);
+  const [estado, formAction, pendente] = useActionState<EstadoSalvarIntegracao, FormData>(
+    salvarIntegracao,
+    ESTADO_INICIAL_ACAO
+  );
   useActionToast(estado, "Integração salva.");
 
   const [enabled, setEnabled] = useState(config.enabled);
   const [autoPublish, setAutoPublish] = useState(config.autoPublish);
   const [confirmarRotacao, setConfirmarRotacao] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+  const [erroCopiar, setErroCopiar] = useState<string | null>(null);
   const idBase = useId();
+
+  async function copiarUrlFeed() {
+    if (!estado.urlFeedGerada) return;
+    setErroCopiar(null);
+    try {
+      await navigator.clipboard.writeText(estado.urlFeedGerada);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2000);
+    } catch {
+      setErroCopiar("Não foi possível copiar automaticamente — selecione o texto e copie manualmente.");
+    }
+  }
 
   const semFormato = provedor.formato === null;
 
@@ -139,6 +159,41 @@ export function LinhaIntegracao({
         <Button type="submit" disabled={pendente || semFormato} size="sm">
           {config.temToken ? "Salvar" : "Salvar e gerar URL do feed"}
         </Button>
+
+        {/* Bloco persistente e copiável — substitui o toast como única
+            forma de ver a URL recém-gerada. O toast desaparece sozinho em
+            poucos segundos, sem dar tempo real de copiar um link com
+            segredo; aqui ele fica na tela até a página recarregar. */}
+        {estado.urlFeedGerada && (
+          <div className="space-y-1.5 rounded-md border border-primary/30 bg-primary/5 p-3">
+            <label htmlFor={`${idBase}-url-feed`} className="text-sm font-medium">
+              Nova URL do feed — copie agora, ela não será mostrada de novo
+            </label>
+            <input
+              id={`${idBase}-url-feed`}
+              type="text"
+              readOnly
+              value={estado.urlFeedGerada}
+              onFocus={(e) => e.target.select()}
+              className="w-full rounded-lg border bg-background p-2 text-sm text-muted-foreground"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={copiarUrlFeed}>
+                Copiar link
+              </Button>
+              {copiado && (
+                <span role="status" className="text-xs text-muted-foreground">
+                  Link copiado
+                </span>
+              )}
+            </div>
+            {erroCopiar && (
+              <p role="alert" className="text-sm text-destructive">
+                {erroCopiar}
+              </p>
+            )}
+          </div>
+        )}
       </form>
     </div>
   );

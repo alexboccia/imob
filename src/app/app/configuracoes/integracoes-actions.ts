@@ -79,6 +79,13 @@ async function autorizarEObterOrganizationId() {
   return { erro: null, organizationId, session };
 }
 
+// Campo próprio (fora do ActionState genérico) pra carregar a URL recém
+// gerada — não embutido no `message`, que vira texto de toast efêmero
+// (alguns segundos) e nunca daria tempo real de copiar um link com
+// segredo. O componente usa este campo pra mostrar a URL num bloco
+// persistente, copiável, com o mesmo padrão de GerarAnuncioImovel.tsx.
+export type EstadoSalvarIntegracao = ActionState & { urlFeedGerada?: string };
+
 /**
  * Gera (ou rotaciona) o token do feed e habilita/atualiza a
  * configuração do portal numa única ação. Rotacionar invalida
@@ -86,10 +93,11 @@ async function autorizarEObterOrganizationId() {
  * painel do portal externo com o token antigo para de funcionar, por
  * isso o botão correspondente no formulário avisa antes de confirmar.
  */
+
 export async function salvarIntegracao(
-  _prevState: ActionState,
+  _prevState: EstadoSalvarIntegracao,
   formData: FormData
-): Promise<ActionState> {
+): Promise<EstadoSalvarIntegracao> {
   const { erro, organizationId, session } = await autorizarEObterOrganizationId();
   if (erro) return erro;
 
@@ -125,23 +133,36 @@ export async function salvarIntegracao(
     // Toda linha nova PRECISA de um token — não existe integração sem
     // feed. Rotação é opcional e só se aplica a uma linha já existente.
     const tokenBruto = rotacionarToken || !anterior ? gerarTokenFeed() : null;
+    const tokenHash = tokenBruto ? hashTokenFeed(tokenBruto) : null;
 
     const dadosComuns = { enabled, autoPublish, creci, contactName, contactEmail, contactPhone };
 
     await prisma.$transaction(async (tx) => {
-      await tx.organizationIntegration.upsert({
-        where: { organizationId_provider: { organizationId: organizationId!, provider: provedor.id } },
-        create: {
-          organizationId: organizationId!,
-          provider: provedor.id,
-          ...dadosComuns,
-          feedTokenHash: hashTokenFeed(tokenBruto!),
-        },
-        update: {
-          ...dadosComuns,
-          ...(tokenBruto ? { feedTokenHash: hashTokenFeed(tokenBruto) } : {}),
-        },
-      });
+      // create/update explícitos em vez de upsert: os dois objetos de um
+      // upsert são validados pelo Prisma ANTES de decidir qual ramo
+      // roda no banco — um `create` com `feedTokenHash: null` (linha já
+      // existente, sem marcar "gerar nova URL") quebrava o salvamento
+      // inteiro mesmo nunca chegando a ser usado. `!anterior` garante
+      // tokenHash não-nulo sempre que o ramo `create` de fato executa.
+      // Achado real, coberto em integracoes-config-actions.test.ts.
+      if (anterior) {
+        await tx.organizationIntegration.update({
+          where: { organizationId_provider: { organizationId: organizationId!, provider: provedor.id } },
+          data: {
+            ...dadosComuns,
+            ...(tokenHash ? { feedTokenHash: tokenHash } : {}),
+          },
+        });
+      } else {
+        await tx.organizationIntegration.create({
+          data: {
+            organizationId: organizationId!,
+            provider: provedor.id,
+            ...dadosComuns,
+            feedTokenHash: tokenHash!,
+          },
+        });
+      }
 
       if (!anterior && enabled) {
         await tx.integrationLog.create({
@@ -205,9 +226,10 @@ export async function salvarIntegracao(
 
   revalidatePath("/app/configuracoes");
   if (tokenGerado) {
-    return sucesso(
-      `Integração salva. Nova URL do feed: ${urlFeed(provedor.id, tokenGerado)} — copie agora, ela não será mostrada de novo.`
-    );
+    return {
+      ...sucesso("Integração salva."),
+      urlFeedGerada: urlFeed(provedor.id, tokenGerado),
+    };
   }
   return sucesso("Integração salva.");
 }
