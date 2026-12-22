@@ -376,6 +376,46 @@ server-only sem efeito em nenhuma resposta HTTP, essa técnica não serve
 — não existe verificação própria sem acesso ao painel da DO; checar a
 aba Activity diretamente.
 
+### 5.2. Confirmar propagação de uma mudança numa área autenticada (admin), sem endpoint público
+
+A técnica da seção 5.1 (baixar chunks JS e `grep`) só serve para código
+que acaba em alguma resposta HTTP alcançável sem login — não serve para
+um componente client-side da área `/app` (admin), cujo bundle só é
+buscado DEPOIS da autenticação, e cujo efeito (um `href` gerado
+dinamicamente, uma mensagem condicional, uma interação) não aparece em
+nenhum HTML estático pra fazer `curl`/`grep`.
+
+Técnica usada e validada nesta sessão (Fase 149 — correção de um link da
+Busca Global que só existe depois de logar e abrir o diálogo de busca):
+um script Playwright descartável que loga em produção com uma conta
+real, reproduz a interação exata do usuário (abrir o diálogo, digitar
+um termo, localizar o elemento) e lê o atributo/estado renderizado
+diretamente do DOM vivo — `getAttribute("href")`, `isVisible()`,
+`getByRole("tab", { selected: true })`, etc. — em vez de inspecionar
+texto de um arquivo estático.
+
+Cuidados específicos de rodar isso contra produção, não contra o
+ambiente de teste do Playwright:
+
+- **Nunca** usar organização real de cliente pagante para esse tipo de
+  verificação — só a organização Demo (`isDemo: true`), com um usuário
+  de teste já seguro de usar em produção (ver seção 7 sobre
+  credenciais — a senha de teste em si não é segredo de infraestrutura,
+  mas nunca deve ser a de um cliente real).
+- Escrever o script inteiro, rodar, e **apagar o arquivo na mesma
+  resposta** (`.scratch-*.mjs` + `rm -f` logo depois) — nunca deixar um
+  script de smoke test com credenciais hardcoded no repositório, nem
+  commitado nem solto no working tree.
+- Preferir buscar um dado REAL já existente na organização (ex.: o
+  primeiro cliente de uma listagem) a hardcodar um nome ou ID — a massa
+  de dados de produção muda, e um ID fixo quebra a verificação na
+  próxima vez sem dizer nada sobre o deploy em si.
+- Essa técnica prova que o CÓDIGO NOVO está no ar e se comporta como
+  esperado; não substitui o `/api/health` (saúde da aplicação) nem a
+  suíte E2E (regressão ampla) — é o complemento certo quando a mudança
+  é pequena, visível só autenticado, e não tem teste E2E dedicado rodando
+  contra produção.
+
 ## 6. Se algo der errado após o deploy
 
 Ver `rollback-runbook.md` — decisão entre forward fix e rollback depende
