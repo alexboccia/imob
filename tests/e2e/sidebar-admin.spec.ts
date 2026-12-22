@@ -18,12 +18,20 @@ const ITENS_ESPERADOS_OWNER = [
   "Imóveis",
   "Minhas comissões",
   "Pipeline",
+  // Fase 145 — nav-grupos.ts ordena cada grupo alfabeticamente pelo
+  // rótulo em runtime (agruparItensNav, ver src/app/app/layout.tsx linha
+  // ~30), não pela ordem de inserção no array NAV_ITEMS — "Validação de
+  // imóveis" faltava nesta lista desde que a Fase 145 adicionou o item
+  // (gap pré-existente, exposto ao rodar esta suíte pela primeira vez
+  // na Fase 148).
+  "Validação de imóveis",
   "Características",
   "Contatos a identificar",
   "Empreendimentos",
   "Tipos de imóvel",
   "Analytics",
   "Auditoria",
+  "Integrações",
   "Usuários",
   "Assinatura",
   "Configurações",
@@ -32,12 +40,15 @@ const ITENS_ESPERADOS_OWNER = [
 ];
 
 const GRUPOS_ESPERADOS: { titulo: string; itens: string[] }[] = [
-  { titulo: "Gestão comercial", itens: ["Agenda", "Clientes", "Imóveis", "Minhas comissões", "Pipeline"] },
+  {
+    titulo: "Gestão comercial",
+    itens: ["Agenda", "Clientes", "Imóveis", "Minhas comissões", "Pipeline", "Validação de imóveis"],
+  },
   {
     titulo: "Cadastros e organização",
     itens: ["Características", "Contatos a identificar", "Empreendimentos", "Tipos de imóvel"],
   },
-  { titulo: "Gestão e controle", itens: ["Analytics", "Auditoria", "Usuários"] },
+  { titulo: "Gestão e controle", itens: ["Analytics", "Auditoria", "Integrações", "Usuários"] },
   { titulo: "Configurações", itens: ["Assinatura", "Configurações", "Manutenção", "Meu perfil público"] },
 ];
 
@@ -88,7 +99,7 @@ test.describe("Sidebar do painel — itens e autorização", () => {
     // porta. Quem controla o acesso continua sendo a página/action.
     await expect(sidebar(page).getByRole("link", { name: "Configurações" })).toHaveCount(0);
     // E continua vendo o que sempre viu.
-    await expect(sidebar(page).getByRole("link", { name: "Imóveis" })).toBeVisible();
+    await expect(sidebar(page).getByRole("link", { name: "Imóveis", exact: true })).toBeVisible();
   });
 });
 
@@ -214,7 +225,7 @@ test.describe("Sidebar do painel — item ativo", () => {
     await login(page, ORG_A);
     await page.goto("/app");
 
-    const link = sidebar(page).getByRole("link", { name: "Imóveis" });
+    const link = sidebar(page).getByRole("link", { name: "Imóveis", exact: true });
     await link.focus();
     await expect(link).toBeFocused();
     // focus-visible tem de produzir um anel real, não só uma classe.

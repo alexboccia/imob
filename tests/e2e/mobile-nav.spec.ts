@@ -37,7 +37,7 @@ test("abre o menu, mostra os links e fecha", async ({ page }) => {
     "Configurações",
     "Manutenção",
   ]) {
-    await expect(dialog.getByRole("link", { name: label })).toBeVisible();
+    await expect(dialog.getByRole("link", { name: label, exact: true })).toBeVisible();
   }
 
   // Escape fecha o Sheet.
@@ -50,7 +50,7 @@ test("item ativo fica marcado (aria-current) e navegar fecha o menu sozinho", as
   await page.getByRole("button", { name: "Abrir menu" }).click();
   const dialog = page.getByRole("dialog");
 
-  await expect(dialog.getByRole("link", { name: "Imóveis" })).toHaveAttribute("aria-current", "page");
+  await expect(dialog.getByRole("link", { name: "Imóveis", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(dialog.getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("aria-current", "page");
 
   await dialog.getByRole("link", { name: "Clientes" }).click();
@@ -69,6 +69,6 @@ test("desktop (>=768px) continua com a sidebar de sempre, sem o botão de menu",
   await page.goto("/app");
 
   await expect(page.locator("aside")).toBeVisible();
-  await expect(page.locator("aside").getByRole("link", { name: "Imóveis" })).toBeVisible();
+  await expect(page.locator("aside").getByRole("link", { name: "Imóveis", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Abrir menu" })).toBeHidden();
 });

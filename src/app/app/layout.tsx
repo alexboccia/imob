@@ -116,10 +116,12 @@ const TODOS_NAV_LINKS: {
     icone: "auditoria",
     grupo: "Gestão e controle",
   },
-  { href: "/app/usuarios", label: "Usuários", icone: "usuarios", grupo: "Gestão e controle" },
   // Fase 148 — Central de Integrações Imobiliárias. Mesmo recorte de
   // Auditoria logo acima: quem administra integrações com portais
   // externos é quem já administra o resto da configuração comercial.
+  // Posição alfabética dentro do grupo (Analytics, Auditoria,
+  // Integrações, Usuários) — a ordem de exibição É a ordem deste array
+  // (agruparItensNav, src/lib/nav-grupos.ts, não ordena em runtime).
   {
     href: "/app/integracoes",
     label: "Integrações",
@@ -127,6 +129,7 @@ const TODOS_NAV_LINKS: {
     icone: "integracoes",
     grupo: "Gestão e controle",
   },
+  { href: "/app/usuarios", label: "Usuários", icone: "usuarios", grupo: "Gestão e controle" },
 
   // CONFIGURAÇÕES — o contrato da imobiliária com o produto.
   // Fase 27 — recortado por PAPEIS_FINANCEIRO: um gestor comercial não
