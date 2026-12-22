@@ -12,6 +12,7 @@ import { logActivity, diffAuditavel } from "@/lib/activity-log";
 import { type ActionState, erroGenerico, erroAcessoNegado, sucesso } from "@/lib/action-result";
 import { temPapel, PAPEIS_ARQUIVAMENTO, PAPEIS_EXCLUSAO_DEFINITIVA } from "@/lib/authorization";
 import { papelAtual } from "@/lib/papel-atual";
+import { geocodificarSeNecessario } from "@/lib/geocoding";
 import {
   parseImovelFormData,
   parseMidias,
@@ -106,6 +107,13 @@ export async function criarImovel(
   const { dados } = resultado;
 
   const organizationId = await requireOrganizationId();
+  // Fallback automático: se o corretor não clicou em "Buscar coordenadas"
+  // no formulário, tenta geocodificar aqui — sem isto, o mapa da ficha
+  // pública nunca aparece pra esse imóvel (ver geocodificarSeNecessario).
+  // Nunca sobrescreve coordenada já preenchida, nunca derruba o salvamento.
+  const coordenadas = await geocodificarSeNecessario(dados, organizationId);
+  dados.latitude = coordenadas.latitude ?? undefined;
+  dados.longitude = coordenadas.longitude ?? undefined;
   const midias = parseMidias(dados.midiasJson, organizationId);
   try {
     await verificarLimiteImoveis(organizationId);
@@ -299,6 +307,12 @@ export async function atualizarImovel(
   const { dados } = resultado;
 
   const organizationId = await requireOrganizationId();
+  // Mesmo fallback de criarImovel — ver comentário lá. Em edição, só
+  // dispara a busca de verdade quando o imóvel ainda não tem coordenadas
+  // (geocodificarSeNecessario retorna as existentes sem rede nesse caso).
+  const coordenadas = await geocodificarSeNecessario(dados, organizationId);
+  dados.latitude = coordenadas.latitude ?? undefined;
+  dados.longitude = coordenadas.longitude ?? undefined;
   const midias = parseMidias(dados.midiasJson, organizationId);
   try {
     await verificarLimiteFotos(organizationId, midias.length);
