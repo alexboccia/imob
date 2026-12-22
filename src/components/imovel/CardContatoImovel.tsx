@@ -72,25 +72,35 @@ export function CardContatoImovel({
       <CardContent className="space-y-4">
         <ValoresDoImovel imovel={imovel} />
 
-        {!corretor && whatsappHref && (
-          <RastreioCliqueWhatsApp orgSlug={orgSlug} imovelId={imovelId} placement="SIDEBAR">
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonVariants({
-                size: "lg",
-                className:
-                  "w-full gap-2 bg-whatsapp-brand text-white hover:bg-whatsapp-brand-hover active:bg-whatsapp-brand-active",
-              })}
-            >
-              <IconeWhatsApp className="size-5" aria-hidden="true" />
-              Falar no WhatsApp
-            </a>
-          </RastreioCliqueWhatsApp>
-        )}
+        {/* Grupo próprio com gap de 5px — mais apertado que o space-y-4 do
+            card, porque os dois agem como um par de botões de ação
+            principal/secundária, não como blocos de conteúdo distintos.
+            Condicionado: sem isto, um wrapper vazio (nenhum dos dois
+            presentes) ainda ocuparia um "slot" do space-y-4 do card,
+            abrindo um vão em branco onde antes não havia nada. */}
+        {((!corretor && whatsappHref) || agendarVisita) && (
+          <div className="flex flex-col gap-[5px]">
+            {!corretor && whatsappHref && (
+              <RastreioCliqueWhatsApp orgSlug={orgSlug} imovelId={imovelId} placement="SIDEBAR">
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonVariants({
+                    size: "lg",
+                    className:
+                      "w-full gap-2 bg-whatsapp-brand text-white hover:bg-whatsapp-brand-hover active:bg-whatsapp-brand-active",
+                  })}
+                >
+                  <IconeWhatsApp className="size-5" aria-hidden="true" />
+                  Falar no WhatsApp
+                </a>
+              </RastreioCliqueWhatsApp>
+            )}
 
-        {agendarVisita}
+            {agendarVisita}
+          </div>
+        )}
 
         {corretor}
 
