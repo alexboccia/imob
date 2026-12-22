@@ -46,11 +46,20 @@ export async function buscarStatusPortaisDoImovel(
         where: { organizationId, propertyId },
         select: { provider: true, status: true, lastExportedAt: true, lastError: true },
       }),
-      prisma.property.findUniqueOrThrow({
+      // findUnique, não findUniqueOrThrow: esta função roda dentro do
+      // MESMO Promise.all que busca o imóvel pra página inteira
+      // (ver page.tsx) — se o id não existir (409/404 genuíno, ou uma
+      // corrida de exclusão concorrente em teste), quem decide o que
+      // fazer é o `if (!imovel) notFound()` já existente ali, não um
+      // throw não tratado aqui que derrubaria a renderização inteira
+      // antes mesmo de chegar nesse `notFound()`.
+      prisma.property.findUnique({
         where: { id: propertyId, organizationId },
         select: SELECT_IMOVEL_PARA_FEED,
       }),
     ]);
+
+    if (!imovel) return [];
 
     const porProviderIntegracao = new Map(integracoes.map((i) => [i.provider, i]));
     const porProviderSelecao = new Map(selecoes.map((s) => [s.provider, s]));
