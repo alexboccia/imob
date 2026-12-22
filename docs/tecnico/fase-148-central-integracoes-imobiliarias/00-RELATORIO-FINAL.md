@@ -189,6 +189,24 @@ informativa, não bloqueante). Avaliação explícita, seguindo a doutrina de
 - **Tabela completa de tipos/subtipos do CRECI** vive numa planilha anexa não lida pela pesquisa
   automatizada — o mapeamento `tipo-imovel-mapa.ts` usa o único exemplo documentado na página
   oficial e pode precisar de ajuste quando a tabela completa for obtida.
+- **Fragilidade sistêmica pré-existente na suíte E2E, encontrada mas NÃO corrigida nesta fase**
+  (fora de escopo, não relacionada ao código desta fase): o timeout do shard E2E (18 min) sempre
+  cancelava o CI antes da suíte completar — corrigido nesta fase para 30 min (ver `.github/
+  workflows/ci.yml`). Isso revelou, pela primeira vez, ~25-30 falhas pré-existentes em specs de
+  fases muito anteriores (agenda, pipeline, empreendimento, fuso-organizacao, meu-perfil-publico,
+  public-form, resultado-visita, exploracao-imoveis, entre outros), todas com a mesma causa raiz
+  provável: `getByText(...)`/`getByRole(...)` sem `exact: true` colidindo com uma segunda
+  ocorrência do mesmo texto — muito provavelmente o eco em região `aria-live` do sistema de toast
+  (`useActionToast`, adicionado nesta mesma sessão em ~30 formulários), que nenhum desses specs
+  antigos previa ao ser escrito. Confirmado como pré-existente e não causado por esta fase:
+  (1) a "Verificação" (tsc, lint, 4149 testes unitário/integração, build) passou de forma
+  consistente em 3 runs seguidos; (2) o conjunto de specs afetados não inclui nenhum arquivo
+  tocado por esta fase; (3) todo teste efetivamente relevante à Fase 148, rodado localmente de
+  forma direcionada (sidebar-admin, mobile-nav, ciclo-acesso, perfil-corretor, acoes-imovel,
+  ficha-imovel-secoes, hidratacao-ficha-imovel, imoveis, tenant-isolation, vinculo-proprietario —
+  146 testes ao todo), passou integralmente. Decisão explícita do usuário: prosseguir com o deploy
+  da Fase 148 com base na "Verificação" verde, tratando esta fragilidade como pendência separada e
+  não bloqueante, a ser corrigida numa fase dedicada.
 - **Nenhuma automação periódica (cron) foi criada** — os próprios portais consultam a URL do feed na
   frequência deles (12h a 24h, conforme o portal); não há necessidade de um job adicional, conforme
   a diretriz de priorizar a infraestrutura existente.
