@@ -223,7 +223,7 @@ test.describe("navegação por papel", () => {
     // respondia "apenas administradores podem alterar".
     await expect(page.getByRole("link", { name: "Configurações" })).toHaveCount(0);
     // O que ele PODE usar continua no lugar.
-    await expect(page.getByRole("link", { name: "Imóveis" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Imóveis", exact: true })).toBeVisible();
   });
 
   test("o OWNER continua vendo Configurações", async ({ page }) => {

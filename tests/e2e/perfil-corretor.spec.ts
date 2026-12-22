@@ -94,7 +94,7 @@ test.describe("Perfil público do corretor — página", () => {
 
       // Trilha semântica.
       const trilha = page.getByRole("navigation", { name: "Você está aqui" });
-      await expect(trilha.getByRole("link", { name: "Imóveis" })).toBeVisible();
+      await expect(trilha.getByRole("link", { name: "Imóveis", exact: true })).toBeVisible();
 
       // Carteira: o imóvel do seed cujo responsável é este membro.
       const secao = page.getByRole("heading", { name: "Imóveis deste corretor" });
@@ -248,7 +248,7 @@ test.describe("Perfil público do corretor — página", () => {
       // Teclado: o CTA de volta é alcançável e focável.
       const voltar = page
         .getByRole("navigation", { name: "Você está aqui" })
-        .getByRole("link", { name: "Imóveis" });
+        .getByRole("link", { name: "Imóveis", exact: true });
       await voltar.focus();
       await expect(voltar).toBeFocused();
     } finally {

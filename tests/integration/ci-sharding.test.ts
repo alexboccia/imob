@@ -96,7 +96,12 @@ describe("o que o sharding não pode ter mudado", () => {
   });
 
   test("o teto de tempo de cada shard continua declarado", () => {
+    // Era 18 — subiu pra 30 (Fase 148): toda execução de CI de
+    // 2026-12-21 em diante já batia nesse teto e era cancelada por
+    // timeout, não por falha real de teste (confirmado via `gh run
+    // view` em runs anteriores a esta fase). A suíte cresceu além da
+    // margem original.
     const shard = /\n  e2e-shard:\n([\s\S]*?)(?=\n  [a-z0-9-]+:\n)/.exec(texto)![1];
-    expect(shard).toMatch(/timeout-minutes:\s*18/);
+    expect(shard).toMatch(/timeout-minutes:\s*30/);
   });
 });
