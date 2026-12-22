@@ -46,6 +46,19 @@ function formatarCep(valor: string) {
   return `${digitos.slice(0, 5)}-${digitos.slice(5)}`;
 }
 
+// Resultado cru do ViaCEP, por entrada (um CEP cada) — mantido inteiro
+// (não deduplicado só pelo nome da rua) porque uma rua comum tem vários
+// bairros/CEPs diferentes ao longo de sua extensão, e é exatamente essa
+// informação que permite preencher os outros campos corretamente ao
+// selecionar: o item escolhido É o endereço completo, não só um rótulo.
+type SugestaoLogradouro = {
+  logradouro: string;
+  bairro: string;
+  cep: string;
+  cidade: string;
+  estado: string;
+};
+
 export function CamposEndereco({
   valoresIniciais,
   erros,
@@ -63,7 +76,7 @@ export function CamposEndereco({
   const [estado, setEstado] = useState(v.estado ?? "");
   const [cidades, setCidades] = useState<string[]>([]);
   const [bairros, setBairros] = useState<string[]>([]);
-  const [logradouros, setLogradouros] = useState<string[]>([]);
+  const [logradouros, setLogradouros] = useState<SugestaoLogradouro[]>([]);
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [latitude, setLatitude] = useState(
     v.latitude != null ? String(v.latitude) : ""
@@ -125,12 +138,28 @@ export function CamposEndereco({
         `https://viacep.com.br/ws/${estado}/${encodeURIComponent(cidade)}/${encodeURIComponent(logradouro.trim())}/json/`
       )
         .then((r) => (r.ok ? r.json() : []))
-        .then((dados: { logradouro: string }[]) => {
-          if (cancelado || !Array.isArray(dados)) return;
-          // Nomes únicos — o ViaCEP devolve um resultado por CEP, e uma
-          // rua longa tem vários (ver "Rua Augusta" acima, 3+ CEPs).
-          setLogradouros([...new Set(dados.map((d) => d.logradouro))]);
-        })
+        .then(
+          (
+            dados: {
+              logradouro: string;
+              bairro: string;
+              cep: string;
+              localidade: string;
+              uf: string;
+            }[]
+          ) => {
+            if (cancelado || !Array.isArray(dados)) return;
+            setLogradouros(
+              dados.map((d) => ({
+                logradouro: d.logradouro,
+                bairro: d.bairro,
+                cep: d.cep,
+                cidade: d.localidade,
+                estado: d.uf,
+              }))
+            );
+          }
+        )
         .catch(() => {
           if (!cancelado) setLogradouros([]);
         });
@@ -237,14 +266,29 @@ export function CamposEndereco({
               (logradouros, debounce do efeito acima); filter={null} pula o
               filtro interno do Base UI — a lista já vem filtrada pelo
               ViaCEP, filtrar nome vs valor de novo no cliente seria
-              redundante e podia até esconder resultado válido. */}
+              redundante e podia até esconder resultado válido.
+
+              itemToStringValue/Label resolvem pro nome limpo da rua — o
+              campo continua submetendo só isso, nunca o bairro/CEP
+              anexado — enquanto o item na lista mostra bairro + CEP como
+              desambiguador (a mesma rua aparece várias vezes, uma por
+              trecho/CEP). onValueChange usa o restante do objeto
+              selecionado pra preencher CEP, Bairro, Cidade e UF de uma
+              vez — o mesmo que o botão "Buscar coordenadas" faz pro
+              endereço, mas disparado pela escolha da rua. */}
           <Combobox
             items={logradouros}
             filter={null}
             inputValue={logradouro}
             onInputValueChange={(valor) => setLogradouro(valor)}
-            onValueChange={(valor) => {
-              if (typeof valor === "string") setLogradouro(valor);
+            itemToStringValue={(item: SugestaoLogradouro) => item.logradouro}
+            itemToStringLabel={(item: SugestaoLogradouro) => item.logradouro}
+            onValueChange={(item: SugestaoLogradouro | null) => {
+              if (!item) return;
+              setCep(formatarCep(item.cep));
+              setBairro(item.bairro);
+              setCidade(item.cidade);
+              setEstado(item.estado);
             }}
             name="logradouro"
           >
@@ -254,9 +298,14 @@ export function CamposEndereco({
             <ComboboxContent>
               <ComboboxEmpty>Nenhuma rua encontrada.</ComboboxEmpty>
               <ComboboxList>
-                {(item: string) => (
-                  <ComboboxItem key={item} value={item}>
-                    {item}
+                {(item: SugestaoLogradouro) => (
+                  <ComboboxItem key={item.cep} value={item}>
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate">{item.logradouro}</span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {item.bairro} · {formatarCep(item.cep)}
+                      </span>
+                    </span>
                   </ComboboxItem>
                 )}
               </ComboboxList>
