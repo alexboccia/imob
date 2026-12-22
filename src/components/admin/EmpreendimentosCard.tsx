@@ -117,9 +117,10 @@ function LinhaEmpreendimento({
         </form>
       )}
 
-      {/* Erros das duas ações, com aria-live: a recusa de exclusão
-          ("tem N unidades vinculadas") é justamente o que o gestor
-          precisa ler. */}
+      {/* Diferente do toast (que só diz "deu erro", sem dizer em qual
+          item da lista): aqui a mensagem fica ao lado do empreendimento
+          específico que falhou — necessário porque a lista pode ter
+          vários itens e o toast não aponta qual. */}
       {[estadoRenomear, estadoRemover].map((estado, i) =>
         estado.message && !estado.success ? (
           <p key={i} role="alert" className="mt-1 min-w-0 break-words text-xs text-destructive">
@@ -224,19 +225,6 @@ export function EmpreendimentosCard({
                 </div>
                 {estado.fieldErrors?.nome && (
                   <p className="text-sm text-destructive">{estado.fieldErrors.nome[0]}</p>
-                )}
-                {estado.message && (
-                  <p
-                    role="status"
-                    aria-live="polite"
-                    className={
-                      estado.success
-                        ? "text-sm text-muted-foreground"
-                        : "text-sm text-destructive"
-                    }
-                  >
-                    {estado.message}
-                  </p>
                 )}
               </form>
             </CardContent>

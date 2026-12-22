@@ -1256,7 +1256,7 @@ async function definirPerfilPublico(
   const marcado =
     (await page
       .getByTestId("perfil-publico-ativo")
-      .locator('[role="checkbox"]')
+      .locator('[role="switch"]')
       .getAttribute("aria-checked")) === "true";
   if (marcado !== valores.publicar) {
     await page.getByTestId("perfil-publico-ativo").click();
@@ -1264,8 +1264,10 @@ async function definirPerfilPublico(
   // Nome EXATO: o botão vira "Salvando..." enquanto a action roda, e um
   // /^Salvar/ casa os dois estados — durante a transição isso resolve
   // pra dois elementos (strict mode) ou pro botão já desabilitado, o que
-  // no CI aparece como timeout de 30s em vez de erro claro.
-  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  // no CI aparece como timeout de 30s em vez de erro claro. Texto do
+  // botão ("Salvar alterações") vem de RodapeSalvarPerfilPublico, hoje
+  // compartilhado com "Meu perfil público".
+  await page.getByRole("button", { name: "Salvar alterações", exact: true }).click();
   await page.waitForURL(/\/app\/usuarios$/);
 }
 
@@ -1276,7 +1278,7 @@ test.describe("Perfil público do corretor — privacidade", () => {
     await login(page, ORG_A);
     await abrirEdicaoDoOwner(page);
     await expect(
-      page.getByTestId("perfil-publico-ativo").locator('[role="checkbox"]')
+      page.getByTestId("perfil-publico-ativo").locator('[role="switch"]')
     ).toHaveAttribute("aria-checked", "false");
   });
 

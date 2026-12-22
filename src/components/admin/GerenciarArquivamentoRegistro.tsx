@@ -5,7 +5,6 @@ import { Archive, ArchiveRestore, AlertTriangle, Trash2 } from "lucide-react";
 import type { ActionState } from "@/lib/action-result";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
 import { useActionToast } from "@/lib/use-action-toast";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -142,10 +141,7 @@ function BotaoArquivarOuRestaurar({
         <p
           role="status"
           aria-live="polite"
-          className={cn(
-            "max-w-48 text-xs break-words",
-            estado.success ? "text-muted-foreground" : "text-destructive"
-          )}
+          className={estado.success ? "text-xs text-muted-foreground" : "text-xs text-destructive"}
         >
           {estado.message}
         </p>
@@ -254,6 +250,9 @@ function ConteudoExclusao({
             />
           </div>
 
+          {/* Diferente do toast: este erro precisa ficar dentro do modal aberto
+              (o usuário está vendo o diálogo de confirmação, não o canto da tela),
+              e o modal permanece aberto após a recusa — nada foi excluído. */}
           {estado.message && (
             <p role="alert" className="text-sm text-destructive">
               {estado.message}

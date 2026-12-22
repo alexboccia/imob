@@ -86,7 +86,6 @@ export function EditarUsuarioForm({
         bio={usuario.perfilPublico.bio}
         erro={estado.fieldErrors?.perfilPublicoBio}
         perfilPublicoHref={perfilPublicoHref ?? null}
-        mensagem={null}
         pendente={pendente}
         rodape={false}
       />
@@ -102,11 +101,6 @@ export function EditarUsuarioForm({
 
       <RodapeSalvarPerfilPublico
         perfilPublicoHref={perfilPublicoHref ?? null}
-        mensagem={
-          !estado.success && estado.message
-            ? { texto: estado.message, sucesso: false }
-            : null
-        }
         pendente={pendente}
       />
     </form>

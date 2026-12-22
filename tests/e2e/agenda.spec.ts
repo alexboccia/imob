@@ -114,6 +114,11 @@ test.describe("Agenda", () => {
       .click();
     await page.waitForURL(/\/app\/clientes\/.+/);
 
+    // A ficha do cliente é em abas — "Relacionar imóvel" na aba "Visão
+    // geral" só navega para a aba "Imóveis", onde o formulário (com o
+    // combobox) de fato vive.
+    await page.getByRole("button", { name: "Relacionar imóvel" }).click();
+
     // Título fixo (não dinâmico): imovelOrgAgenda pertence só a
     // ORG_AGENDA, nenhum outro spec o toca ou renomeia (diferente de
     // imovelParaEditarOrgA, compartilhado por imoveis.spec.ts/

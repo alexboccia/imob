@@ -51,7 +51,6 @@ export function MeuPerfilPublicoForm({
         bio={valores.bio}
         erro={estado.fieldErrors?.perfilPublicoBio}
         perfilPublicoHref={perfilPublicoHref}
-        mensagem={estado.message ? { texto: estado.message, sucesso: estado.success } : null}
         pendente={pendente}
       />
     </form>

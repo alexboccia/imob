@@ -81,6 +81,19 @@ test.describe("Logs de Auditoria — homologação visual", () => {
     await expect(page.getByText("Cliente E2E Arquivamento")).toHaveCount(0);
 
     await page.getByRole("button", { name: "Ver arquivados" }).click();
+    // Espera a navegação de "Ver arquivados" terminar (o botão vira
+    // "Ocultar arquivados") ANTES de digitar na busca — digitar antes
+    // disso corre risco real: o debounce da busca (400ms) constrói a
+    // nova URL a partir do searchParams atual, e se a navegação de "Ver
+    // arquivados" ainda não tiver comprometido esse estado, a busca
+    // dispara sem arquivados=1, sobrescrevendo o próprio toggle.
+    await expect(page.getByRole("button", { name: "Ocultar arquivados" })).toBeVisible();
+    // Busca pelo nome — a listagem ordena por createdAt desc (padrão), e
+    // ao rodar a suíte inteira várias outras specs arquivam clientes
+    // próprios durante a execução. Sem a busca, esta fixture (criada uma
+    // única vez no seed, bem mais antiga) pode acabar fora da primeira
+    // página de arquivados.
+    await page.getByPlaceholder("Buscar por nome, telefone ou e-mail...").fill("Cliente E2E Arquivamento");
     await expect(page.getByText("Cliente E2E Arquivamento").first()).toBeVisible();
     await page.screenshot({ path: `${PASTA_EVIDENCIAS}/07-listagem-clientes-com-arquivados.png`, fullPage: true });
 

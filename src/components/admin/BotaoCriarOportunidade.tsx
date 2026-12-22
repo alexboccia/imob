@@ -15,8 +15,9 @@ import { Button } from "@/components/ui/button";
 // Só é renderizado quando oportunidadeElegivel() aprova o contato (ver
 // a página). Isso é UX: a action revalida a mesma regra no servidor.
 //
-// Mensagem de sucesso/erro exibida inline, com aria-live, para que quem
-// usa leitor de tela receba o resultado sem precisar procurar na página.
+// Diferente do toast: este botão aparece uma vez por contato numa
+// lista (histórico de interações, novos contatos) — a mensagem precisa
+// ficar ancorada no contato certo, não só num aviso genérico no canto.
 export function BotaoCriarOportunidade({ interactionId }: { interactionId: string }) {
   const acao = criarOportunidadeDoContato.bind(null, interactionId);
   const [estado, formAction, pendente] = useActionState(acao, ESTADO_INICIAL_ACAO);

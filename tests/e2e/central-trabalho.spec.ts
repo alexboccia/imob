@@ -238,7 +238,10 @@ test.describe("Central de trabalho — última atividade concluída (Fase 88)", 
 
     // Relaciona um imóvel (cria a negociação, responsável = eu mesmo,
     // valor padrão do form — é o que faz a negociação aparecer na MINHA
-    // Central).
+    // Central). A ficha do cliente é em abas — "Relacionar imóvel" na
+    // aba "Visão geral" só navega para a aba "Imóveis", onde o
+    // formulário (com o combobox) de fato vive.
+    await page.getByRole("button", { name: "Relacionar imóvel" }).click();
     const comboImovel = page.getByRole("combobox", { name: "Imóvel" });
     await comboImovel.click();
     await page.getByRole("listbox").getByRole("option").first().click();

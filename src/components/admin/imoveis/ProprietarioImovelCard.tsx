@@ -87,11 +87,6 @@ function FormularioVincular({
 
   return (
     <form action={formAction} className="flex flex-col flex-wrap gap-2 sm:flex-row sm:items-end">
-      {estado.message && !estado.success && (
-        <Alert variant="destructive" className="sm:order-3 sm:basis-full">
-          <AlertDescription>{estado.message}</AlertDescription>
-        </Alert>
-      )}
       <div className="min-w-0 flex-1 space-y-1.5">
         <Label htmlFor="proprietario-busca">Pessoa</Label>
         <Combobox items={itens} filter={filtroPessoa} autoHighlight name="personId">

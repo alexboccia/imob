@@ -135,15 +135,6 @@ export function ConfiguracaoContatoForm({ config }: { config: ConfiguracaoInicia
         </Alert>
       )}
 
-      {/* O sucesso aparece no TOPO e também junto do botão (ver fim do
-          formulário): quem clica em Salvar está olhando para o fim da
-          página, não para o começo. */}
-      {estado.success && estado.message && (
-        <Alert data-sucesso-configuracao>
-          <AlertDescription>{estado.message}</AlertDescription>
-        </Alert>
-      )}
-
       <AbasConfiguracoes
         abas={[
           {

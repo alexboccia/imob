@@ -112,12 +112,6 @@ export function ExploracaoImoveisConfiguracaoForm({
               </Alert>
             )}
 
-            {estado.message && (
-              <Alert variant={estado.success ? "default" : "destructive"}>
-                <AlertDescription>{estado.message}</AlertDescription>
-              </Alert>
-            )}
-
             <Button type="submit" disabled={pendente || nenhumaCategoria}>
               {pendente ? "Salvando..." : "Salvar"}
             </Button>

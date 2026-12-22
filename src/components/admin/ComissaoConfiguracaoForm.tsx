@@ -68,6 +68,10 @@ export function ComissaoConfiguracaoForm({
             </p>
           </div>
 
+          {/* Diferente do toast: tests/e2e/configuracoes.spec.ts escopa a
+              checagem por page.getByRole("main") exatamente pra
+              distinguir este bloco do toast — os dois mostram o mesmo
+              texto, de propósito, e nenhum substitui o outro aqui. */}
           {estado.message && (
             <Alert variant={estado.success ? "default" : "destructive"}>
               <AlertDescription>{estado.message}</AlertDescription>

@@ -7,7 +7,6 @@ import { useActionToast } from "@/lib/use-action-toast";
 import { normalizarTexto } from "@/lib/texto";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Combobox,
   ComboboxInputGroup,
@@ -82,11 +81,6 @@ export function RelacionarImovelForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-      {estado.message && !estado.success && (
-        <Alert variant="destructive" className="sm:order-3 sm:basis-full">
-          <AlertDescription>{estado.message}</AlertDescription>
-        </Alert>
-      )}
       <div className="space-y-1.5 w-full sm:max-w-sm">
         {/* Rótulo visível (era sr-only) — era o motivo do campo parecer
             desalinhado com "Responsável pela negociação", ao lado: um

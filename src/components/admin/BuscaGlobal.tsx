@@ -232,9 +232,16 @@ export function BuscaGlobal({
                             interação" mesmo num cliente recém-criado. O
                             link principal (nome) continua levando ao topo
                             da ficha, como sempre — este é um SEGUNDO link
-                            irmão, nunca aninhado dentro do primeiro. */}
+                            irmão, nunca aninhado dentro do primeiro.
+                            ?aba=historico precisa vir ANTES do hash: o
+                            redesenho em abas (ClienteAbas) desmonta o
+                            conteúdo das abas inativas (TabsPanel sem
+                            keepMounted) — "Registrar nova interação" só
+                            existe no DOM quando a aba Histórico já está
+                            ativa, senão a âncora aponta pra um elemento
+                            que nem foi montado. */}
                         <Link
-                          href={`/app/clientes/${cliente.id}#registrar-interacao`}
+                          href={`/app/clientes/${cliente.id}?aba=historico#registrar-interacao`}
                           onClick={fechar}
                           aria-label={`Registrar interação com ${cliente.name}`}
                           title="Registrar interação"

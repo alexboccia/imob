@@ -49,7 +49,10 @@ test.describe("Fase 114 — editar dados cadastrais do cliente", () => {
 
     await expect(dialogo).not.toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: nomeNovo })).toBeVisible();
-    await expect(page.getByText("corrigido@email-teste.com")).toBeVisible();
+    // exact: true — a aba Visão geral também mostra "E-mail:
+    // corrigido@email-teste.com" num parágrafo próprio; sem exact, o
+    // texto solto no cabeçalho vira uma busca ambígua entre os dois.
+    await expect(page.getByText("corrigido@email-teste.com", { exact: true })).toBeVisible();
   });
 
   test("fechar sem salvar preserva o valor anterior", async ({ page }) => {

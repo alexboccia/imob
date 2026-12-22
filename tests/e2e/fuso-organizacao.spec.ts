@@ -128,15 +128,14 @@ test.describe("configurar o fuso", () => {
     // rótulo do campo dentro do card certo — mais perto do que o usuário
     // realmente precisa encontrar.
     //
-    // CardTitle do design system renderiza um <div>, não um heading
-    // (achado da Fase 17, preservado aqui em vez de alterar o componente
-    // compartilhado, o que mexeria em todos os cards do produto).
-    const cardGeral = page
-      .locator('[data-slot="card"]')
-      .filter({ has: page.locator('[data-slot="card-title"]', { hasText: "Informações gerais" }) });
-    await expect(cardGeral).toBeVisible();
-    await expect(cardGeral.getByText("Fuso horário", { exact: true })).toBeVisible();
-    await expect(cardGeral.locator("#timezone")).toBeVisible();
+    // Redesenho em abas (posterior à Fase 63) — "Informações gerais"
+    // virou um <h2> real via CabecalhoSecao, fora do Card
+    // ([data-slot="card-title"] não existe mais para este título) —
+    // #timezone já é um id único na página, não precisa de escopo de
+    // card nenhum.
+    await expect(page.getByRole("heading", { name: "Informações gerais", level: 2 })).toBeVisible();
+    await expect(page.getByText("Fuso horário", { exact: true })).toBeVisible();
+    await expect(page.locator("#timezone")).toBeVisible();
     await expect(
       page.getByText("Usado para Agenda, Central e períodos do Analytics.")
     ).toBeVisible();
@@ -167,7 +166,9 @@ test.describe("configurar o fuso", () => {
     // os cards, mas não quebram o formulário em telas separadas: o botão
     // continua sendo um só, fora das abas.
     await expect(page.getByRole("button", { name: /Salvar alterações/ })).toHaveCount(1);
-    const titulo = (nome: string) => page.locator('[data-slot="card-title"]', { hasText: nome });
+    // Redesenho em abas — os títulos de seção viraram <h2> reais via
+    // CabecalhoSecao, não mais [data-slot="card-title"].
+    const titulo = (nome: string) => page.getByRole("heading", { name: nome, level: 2 });
     // Cada card está numa aba, e ambos pertencem ao MESMO formulário.
     // Fase 63 — o fuso agora vive no card "Informações gerais".
     await expect(titulo("Informações gerais")).toBeVisible();

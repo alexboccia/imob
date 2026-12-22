@@ -82,6 +82,10 @@ test.describe("Captação ambígua — nada se perde", () => {
     await page.goto("/app/clientes");
     await page.getByRole("link", { name: /Cliente do E-mail/ }).first().click();
     await page.waitForURL(/\/app\/clientes\/.+/);
+    // Redesenho em abas (posterior à Fase 79) — "Histórico de
+    // interações" vive na aba "Histórico", não na aba "Visão geral"
+    // (selecionada por padrão).
+    await page.getByRole("tab", { name: "Histórico" }).click();
     // Fase 79 — escopa pelo <section> (h2 agora aninhado dentro do
     // próprio CabecalhoSecao, não mais filho direto de quem tem a lista).
     const historico = page.locator("section", {

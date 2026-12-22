@@ -16,7 +16,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Select,
   SelectContent,
@@ -116,11 +115,6 @@ export function PreferenciaImovelForm({
 
   return (
     <form action={formAction} className="space-y-5">
-      {estado.message && !estado.success && (
-        <Alert variant="destructive">
-          <AlertDescription>{estado.message}</AlertDescription>
-        </Alert>
-      )}
 
       {/* Redesenho da ficha do cliente (autorização "aba Preferências") —
           o formulário continua sendo UM form/UMA action só (nenhum campo,

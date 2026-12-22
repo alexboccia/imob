@@ -52,16 +52,15 @@ export function UsuarioAcoesCell({
     return null;
   }
 
+  // Diferente do toast: a tabela/lista mostra vários usuários ao mesmo
+  // tempo — a mensagem precisa ficar na linha certa, não só num aviso
+  // genérico no canto da tela.
   if (status === "INVITED") {
     return (
       <form action={acaoConvite} onClick={(e) => e.stopPropagation()}>
         <Button type="submit" variant="ghost" size="sm" disabled={reenviando}>
           {reenviando ? "Enviando..." : "Reenviar convite"}
         </Button>
-        {/* Sucesso e erro aparecem no mesmo lugar: reenviar convite é
-            uma ação sem retorno visível nenhum (o efeito acontece na
-            caixa de e-mail de outra pessoa), então dizer que saiu é a
-            única confirmação possível. O link NUNCA é exibido aqui. */}
         {estadoConvite.message && (
           <p
             role="status"

@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { CabecalhoSecao } from "@/components/admin/ui/CabecalhoSecao";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
@@ -144,12 +143,6 @@ export function ValidacaoImoveisConfiguracaoForm({
                   </button>
                 ))}
               </div>
-            )}
-
-            {estado.message && (
-              <Alert variant={estado.success ? "default" : "destructive"}>
-                <AlertDescription>{estado.message}</AlertDescription>
-              </Alert>
             )}
 
             <Button type="submit" disabled={pendente}>

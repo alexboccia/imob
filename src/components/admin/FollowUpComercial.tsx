@@ -164,11 +164,6 @@ export function CriarFollowUp({
         idNotes={idNotes}
         erros={estado.fieldErrors}
       />
-      {estado.message && !estado.success && (
-        <p role="alert" className="text-xs text-destructive">
-          {estado.message}
-        </p>
-      )}
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={pendente}>
           {pendente ? "Agendando..." : "Agendar"}
@@ -217,6 +212,10 @@ export function FollowUpAgendadoCard({
   const idAssunto = useId();
   const idData = useId();
   const idNotes = useId();
+  // Diferente do toast (que não diz QUAL follow-up falhou quando há
+  // vários na mesma tela — este card é renderizado por interesse, em
+  // listas com múltiplas negociações ao mesmo tempo): aqui a mensagem
+  // fica ancorada no card certo.
   const erro = [estadoEditar, estadoConcluir, estadoCancelar].find(
     (e) => e.message && !e.success
   );
@@ -229,14 +228,13 @@ export function FollowUpAgendadoCard({
       <p className="text-xs text-muted-foreground">
         {formatarDataHoraNoFuso(followUp.scheduledAtISO, fuso)}
       </p>
-      {followUp.notes && (
-        <p className="whitespace-pre-line text-xs text-muted-foreground">{followUp.notes}</p>
-      )}
-
       {erro?.message && (
         <p role="alert" className="text-xs text-destructive">
           {erro.message}
         </p>
+      )}
+      {followUp.notes && (
+        <p className="whitespace-pre-line text-xs text-muted-foreground">{followUp.notes}</p>
       )}
 
       {editando ? (

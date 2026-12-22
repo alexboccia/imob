@@ -141,6 +141,9 @@ test("não compareceu: nenhum fato falso de visita, e a negociação segue viva"
   await page.goto("/app/clientes");
   await page.getByRole("link", { name: "Cliente Resultado NoShow" }).first().click();
   await page.waitForURL(/\/app\/clientes\/[^/]+$/);
+  // Redesenho da ficha do cliente — a negociação (e seu histórico de
+  // visitas) vive na aba Imóveis, não na Visão geral (aba padrão).
+  await page.getByRole("tab", { name: "Imóveis" }).click();
   await expect(page.getByText("Visitas realizadas")).toBeVisible();
   await expect(page.getByText("Não compareceu").first()).toBeVisible();
 
@@ -168,6 +171,8 @@ test("sem interesse no imóvel não é negócio perdido", async ({ page }) => {
   await page.goto("/app/clientes");
   await page.getByRole("link", { name: "Cliente Resultado Negativo" }).first().click();
   await page.waitForURL(/\/app\/clientes\/[^/]+$/);
+  // Mesmo motivo do teste acima — a negociação vive na aba Imóveis.
+  await page.getByRole("tab", { name: "Imóveis" }).click();
   await expect(page.getByRole("button", { name: "Marcar como perdido" }).first()).toBeVisible();
   await expect(page.getByText("Sem interesse neste imóvel").first()).toBeVisible();
 });

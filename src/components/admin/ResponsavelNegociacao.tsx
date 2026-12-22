@@ -111,6 +111,9 @@ export function ResponsavelNegociacao({
                 descricao="Somente usuários ativos podem receber negociações. A troca fica registrada no histórico da organização."
               />
 
+              {/* Diferente do toast: pipeline/lista de interesses mostram
+                  vários cards ao mesmo tempo, cada um com seu próprio
+                  diálogo — a mensagem precisa ficar no diálogo certo. */}
               {estado.message && !estado.success && (
                 <p role="alert" className="text-xs text-destructive">
                   {estado.message}

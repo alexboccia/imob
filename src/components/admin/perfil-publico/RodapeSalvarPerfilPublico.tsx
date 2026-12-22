@@ -1,6 +1,5 @@
 import { ExternalLink, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 
 // Fase 130 — rodapé de ações do formulário de perfil público: link
 // "Ver este perfil no site" + "Salvar alterações" (único botão de
@@ -11,21 +10,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 // último elemento do form, não um filho do card.
 export function RodapeSalvarPerfilPublico({
   perfilPublicoHref,
-  mensagem,
   pendente,
 }: {
   perfilPublicoHref: string | null;
-  mensagem: { texto: string; sucesso: boolean } | null;
   pendente: boolean;
 }) {
   return (
     <div className="space-y-4">
-      {mensagem && (
-        <Alert variant={mensagem.sucesso ? "default" : "destructive"}>
-          <AlertDescription>{mensagem.texto}</AlertDescription>
-        </Alert>
-      )}
-
       <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
         {perfilPublicoHref ? (
           <p className="text-xs">

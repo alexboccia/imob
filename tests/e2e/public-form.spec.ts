@@ -39,6 +39,10 @@ async function abrirHistoricoDoCliente(
   await page.goto("/app/clientes");
   await page.getByRole("link", { name: new RegExp(nome) }).first().click();
   await page.waitForURL(/\/app\/clientes\/.+/);
+  // Redesenho em abas (posterior à Fase 79) — "Histórico de interações"
+  // vive na aba "Histórico", não na aba "Visão geral" (selecionada por
+  // padrão).
+  await page.getByRole("tab", { name: "Histórico" }).click();
   // Fase 79 — "Histórico de interações" virou CabecalhoSecao (h2 aninhado
   // dentro do próprio componente, não mais filho direto do container que
   // tem a lista) — escopa pelo <section>, não mais subindo do h2 pro pai.

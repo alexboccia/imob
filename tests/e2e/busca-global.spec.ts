@@ -129,7 +129,7 @@ test.describe("Busca global — jornada real", () => {
     await expect(dialogo.getByRole("link", { name: new RegExp(nome) })).toHaveCount(2);
 
     await atalho.click();
-    await page.waitForURL(/\/app\/clientes\/[^/?]+#registrar-interacao$/);
+    await page.waitForURL(/\/app\/clientes\/[^/?]+\?aba=historico#registrar-interacao$/);
     // A seção certa está visivelmente na tela, sem precisar rolar mais —
     // é o achado da fase: medição real mostrou ~2 telas até aqui.
     await expect(

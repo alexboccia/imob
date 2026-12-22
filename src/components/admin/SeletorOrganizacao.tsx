@@ -52,6 +52,8 @@ function OpcaoOrganizacao({
           {PAPEL_USUARIO_LABEL[organizacao.papel] ?? organizacao.papel}
         </span>
       </button>
+      {/* Diferente do toast: o diálogo lista várias organizações — a
+          mensagem precisa ficar na opção certa. */}
       {estado.message && !estado.success && (
         <p role="alert" className="px-3 text-xs text-destructive">
           {estado.message}

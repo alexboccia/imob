@@ -77,11 +77,6 @@ export function CriarUsuarioForm({
       <p className="col-span-2 text-xs text-muted-foreground">
         A pessoa recebe um e-mail para criar a própria senha. O convite vale por 7 dias.
       </p>
-      {!estado.success && estado.message && (
-        <p role="alert" className="col-span-2 text-sm text-destructive">
-          {estado.message}
-        </p>
-      )}
       <Button
         type="submit"
         disabled={pendente}

@@ -185,6 +185,9 @@ export function RegistrarResultadoVisita({
                 </div>
               )}
 
+              {/* Diferente do toast: cada interesse tem seu próprio
+                  diálogo de resultado, e vários podem existir na mesma
+                  lista — a mensagem precisa ficar no diálogo certo. */}
               {estado.message && !estado.success && (
                 <p role="alert" className="text-sm text-destructive">
                   {estado.message}
@@ -207,12 +210,6 @@ export function RegistrarResultadoVisita({
             </form>
           </DialogContent>
         </Dialog>
-      )}
-
-      {estado.message && estado.success && (
-        <span role="status" aria-live="polite" className="text-xs text-muted-foreground">
-          {estado.message}
-        </span>
       )}
     </>
   );

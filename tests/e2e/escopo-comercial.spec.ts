@@ -97,6 +97,9 @@ test.describe("RESTRICTED — cliente compartilhado", () => {
       // no run 34164237912.
       // "Imóveis relacionados" virou h2 real via CabecalhoSecao (Fase 78) —
       // âncora estável direto no heading, sem precisar de card-title.
+      // Redesenho em abas (posterior) — a seção vive na aba "Imóveis",
+      // não na aba "Visão geral" (selecionada por padrão).
+      await page.getByRole("tab", { name: "Imóveis" }).click();
       await expect(
         page.getByRole("heading", { level: 2, name: "Imóveis relacionados" })
       ).toBeVisible();
@@ -154,8 +157,10 @@ test.describe("configuração da política", () => {
     await login(page, ORG_RESTRITA);
     await page.goto("/app/configuracoes?tab=acesso");
 
+    // Redesenho em abas — o título virou <h2> real via CabecalhoSecao,
+    // não mais [data-slot="card-title"].
     await expect(
-      page.locator('[data-slot="card-title"]', { hasText: "Visibilidade da carteira comercial" })
+      page.getByRole("heading", { name: "Visibilidade da carteira comercial", level: 2 })
     ).toBeVisible();
     await expect(page.getByText("Alterar esta opção não transfere nem apaga nada")).toBeVisible();
 

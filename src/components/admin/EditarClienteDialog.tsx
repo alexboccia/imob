@@ -155,6 +155,10 @@ function ConteudoEdicao({
             <ErroCampo erros={estado.fieldErrors?.observacoes} />
           </div>
 
+          {/* Diferente do toast: o diálogo continua ABERTO após a recusa
+              (conflito de e-mail, por exemplo), e o erro precisa ficar
+              visível ali dentro — não no canto da tela, enquanto o
+              usuário ainda está olhando pro formulário aberto. */}
           {estado.message && !estado.success && (
             <p role="alert" className="text-sm text-destructive">
               {estado.message}

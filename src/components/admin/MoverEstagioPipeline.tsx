@@ -84,6 +84,9 @@ export function MoverEstagioPipeline({
       <Button type="submit" variant="outline" size="sm" disabled={pendente}>
         {pendente ? "Movendo..." : "Mover"}
       </Button>
+      {/* Diferente do toast: o board de pipeline mostra vários cards ao
+          mesmo tempo, cada um com este mesmo form — a mensagem precisa
+          ficar no card certo. */}
       {estado.message && !estado.success && (
         <p className="text-xs text-destructive w-full basis-full">{estado.message}</p>
       )}

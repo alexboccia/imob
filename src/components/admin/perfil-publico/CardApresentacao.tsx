@@ -19,14 +19,12 @@ export function CardApresentacao({
   bio,
   erro,
   perfilPublicoHref,
-  mensagem,
   pendente,
   rodape = true,
 }: {
   bio: string | null;
   erro?: string[];
   perfilPublicoHref: string | null;
-  mensagem: { texto: string; sucesso: boolean } | null;
   pendente: boolean;
   rodape?: boolean;
 }) {
@@ -71,11 +69,7 @@ export function CardApresentacao({
         </div>
 
         {rodape && (
-          <RodapeSalvarPerfilPublico
-            perfilPublicoHref={perfilPublicoHref}
-            mensagem={mensagem}
-            pendente={pendente}
-          />
+          <RodapeSalvarPerfilPublico perfilPublicoHref={perfilPublicoHref} pendente={pendente} />
         )}
       </CardContent>
     </Card>

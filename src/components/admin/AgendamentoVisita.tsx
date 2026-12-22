@@ -173,12 +173,13 @@ function VisitaAgendadaCard({
 
   const dataId = useId();
   const notesId = useId();
-  // O erro do encerramento NÃO entra aqui: desde a Fase 37 ele é
-  // exibido dentro do próprio diálogo de resultado, ao lado do campo que
-  // o causou, em vez de numa linha solta acima do card.
-  const erro = [estadoRemarcar, estadoCancelar].find(
-    (e) => e.message && !e.success
-  );
+  // Diferente do toast (que não diz QUAL visita falhou quando há
+  // várias na mesma tela — este card é renderizado por interesse, em
+  // listas com múltiplas negociações ao mesmo tempo): aqui a mensagem
+  // fica ancorada no card certo. O erro do encerramento NÃO entra aqui:
+  // desde a Fase 37 ele é exibido dentro do próprio diálogo de
+  // resultado, ao lado do campo que o causou.
+  const erro = [estadoRemarcar, estadoCancelar].find((e) => e.message && !e.success);
 
   return (
     <div className="border rounded-md p-3 space-y-2">

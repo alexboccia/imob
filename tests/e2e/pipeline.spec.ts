@@ -60,6 +60,14 @@ test.describe("Pipeline", () => {
     const tituloImovel = (await opcaoImovel.textContent())?.match(/A00 Negocio E2E[^—]*/)?.[0]?.trim() ?? "Apartamento E2E";
     await opcaoImovel.click();
     await page.getByRole("button", { name: "Relacionar imóvel" }).click();
+    // Espera o botão voltar ao rótulo ocioso ("Relacionando..." enquanto
+    // pendente) — sinal 1:1 com o useActionState resolvido, nunca com o
+    // toast (sonner some rápido demais pra um assert confiável aqui). Sem
+    // isto, a navegação para /app/pipeline logo abaixo podia disparar
+    // antes do commit no banco: flake real, confirmado ao rodar o arquivo
+    // inteiro — o texto do imóvel já fica visível no próprio combobox
+    // assim que a opção é clicada, antes da Server Action terminar.
+    await expect(page.getByRole("button", { name: "Relacionar imóvel" })).toBeEnabled();
     await expect(page.getByText(tituloImovel)).toBeVisible();
 
     // KPIs — sempre renderizam, mesmo antes de checar o card.

@@ -25,8 +25,15 @@ async function definirExploracao(
   await page.waitForLoadState("networkidle");
   await page.getByText("Exibir exploração de imóveis no site público").scrollIntoViewIfNeeded();
 
-  const switches = page.getByRole("switch");
-  const switchExploracao = switches.nth((await switches.count()) - 1); // último switch: desta seção
+  // Escopado ao <form> da própria seção — não "o último da página". A
+  // Fase 148 anexou a seção Integrações (10 switches, 5 botões "Salvar
+  // e gerar URL do feed", que contém "Salvar" como substring) DEPOIS
+  // desta na mesma página, quebrando a suposição de "último elemento".
+  const formExploracao = page
+    .locator("form")
+    .filter({ has: page.getByText("Exibir exploração de imóveis no site público") });
+
+  const switchExploracao = formExploracao.getByRole("switch");
   const estaAtivo = (await switchExploracao.getAttribute("aria-checked")) === "true";
   if (estaAtivo !== opcoes.ativar) await switchExploracao.click();
 
@@ -36,14 +43,13 @@ async function definirExploracao(
       // OCULTO que sincroniza o form, não pro <span role="checkbox">
       // visível e clicável — por isso o alvo certo é por papel/nome
       // acessível, nunca por id.
-      const checkbox = page.getByRole("checkbox", { name: CATEGORIAS_ROTULO[categoria] });
+      const checkbox = formExploracao.getByRole("checkbox", { name: CATEGORIAS_ROTULO[categoria] });
       const marcado = (await checkbox.getAttribute("aria-checked")) === "true";
       if (!marcado) await checkbox.click();
     }
   }
 
-  const botoesSalvar = page.getByRole("button", { name: "Salvar" });
-  await botoesSalvar.nth((await botoesSalvar.count()) - 1).click();
+  await formExploracao.getByRole("button", { name: "Salvar" }).click();
   await page.waitForTimeout(800);
 }
 
@@ -131,15 +137,19 @@ test.describe("Exploração de imóveis — configuração e site público", () 
     await page.goto("/app/configuracoes");
     await page.waitForLoadState("networkidle");
     await page.getByText("Exibir exploração de imóveis no site público").scrollIntoViewIfNeeded();
-    const switches = page.getByRole("switch");
-    await switches.nth((await switches.count()) - 1).click();
+    // Escopado ao <form> da própria seção — ver comentário em
+    // definirExploracao sobre por que "o último da página" quebrou.
+    const formExploracao = page
+      .locator("form")
+      .filter({ has: page.getByText("Exibir exploração de imóveis no site público") });
+    await formExploracao.getByRole("switch").click();
 
     // "Desativada preserva as categorias marcadas" é a regra correta
     // (ver teste de configuração) — então, pra testar "ativa sem
     // categoria nenhuma", desmarca explicitamente qualquer seleção
     // deixada por um teste anterior, nunca assume que nasce vazia.
     for (const rotulo of Object.values(CATEGORIAS_ROTULO)) {
-      const checkbox = page.getByRole("checkbox", { name: rotulo });
+      const checkbox = formExploracao.getByRole("checkbox", { name: rotulo });
       if ((await checkbox.getAttribute("aria-checked")) === "true") await checkbox.click();
     }
 
@@ -148,8 +158,7 @@ test.describe("Exploração de imóveis — configuração e site público", () 
     await expect(
       page.getByText("Selecione ao menos uma categoria para exibir no site público.")
     ).toBeVisible();
-    const botoesSalvar = page.getByRole("button", { name: "Salvar" });
-    await expect(botoesSalvar.nth((await botoesSalvar.count()) - 1)).toBeDisabled();
+    await expect(formExploracao.getByRole("button", { name: "Salvar" })).toBeDisabled();
   });
 
   // Item 8 do pedido — larguras obrigatórias de homologação.

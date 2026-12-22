@@ -271,6 +271,10 @@ function PainelDivisao({
           label="Valor da participação (opcional)"
         />
 
+        {/* Diferente do toast: esta tela pode ter várias negociações
+            abertas ao mesmo tempo (uma por interesse), cada uma com seu
+            próprio formulário — a mensagem precisa ficar na negociação
+            certa. */}
         {estadoAdicionar.message && !estadoAdicionar.success && (
           <p role="alert" className="text-xs text-destructive">
             {estadoAdicionar.message}
@@ -419,14 +423,14 @@ function LinhaParticipante({
             valorInicial={participante.alocacao}
             label="Valor da participação"
           />
+          <Button type="submit" size="sm" disabled={pendenteAtualizar}>
+            {pendenteAtualizar ? "Salvando..." : "Salvar valor"}
+          </Button>
           {estadoAtualizar.message && !estadoAtualizar.success && (
             <p role="alert" className="text-xs text-destructive">
               {estadoAtualizar.message}
             </p>
           )}
-          <Button type="submit" size="sm" disabled={pendenteAtualizar}>
-            {pendenteAtualizar ? "Salvando..." : "Salvar valor"}
-          </Button>
         </form>
       )}
 
@@ -503,15 +507,15 @@ function FormularioPagamento({
         </div>
       </div>
 
+      <p className="text-xs text-muted-foreground">
+        Registre apenas pagamentos já realizados — a data não pode ser no futuro.
+      </p>
+
       {estado.message && !estado.success && (
         <p role="alert" className="text-xs text-destructive">
           {estado.message}
         </p>
       )}
-
-      <p className="text-xs text-muted-foreground">
-        Registre apenas pagamentos já realizados — a data não pode ser no futuro.
-      </p>
 
       <Button type="submit" size="sm" disabled={pendente}>
         {pendente ? "Registrando..." : "Registrar pagamento"}
