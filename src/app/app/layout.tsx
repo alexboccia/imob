@@ -117,6 +117,16 @@ const TODOS_NAV_LINKS: {
     grupo: "Gestão e controle",
   },
   { href: "/app/usuarios", label: "Usuários", icone: "usuarios", grupo: "Gestão e controle" },
+  // Fase 148 — Central de Integrações Imobiliárias. Mesmo recorte de
+  // Auditoria logo acima: quem administra integrações com portais
+  // externos é quem já administra o resto da configuração comercial.
+  {
+    href: "/app/integracoes",
+    label: "Integrações",
+    papeis: PAPEIS_GESTAO_CONFIGURACOES,
+    icone: "integracoes",
+    grupo: "Gestão e controle",
+  },
 
   // CONFIGURAÇÕES — o contrato da imobiliária com o produto.
   // Fase 27 — recortado por PAPEIS_FINANCEIRO: um gestor comercial não

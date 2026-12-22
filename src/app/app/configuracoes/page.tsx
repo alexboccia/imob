@@ -18,6 +18,8 @@ import { buscarConfiguracaoValidacaoImoveis } from "@/app/app/configuracoes/vali
 import { ValidacaoImoveisConfiguracaoForm } from "@/components/admin/ValidacaoImoveisConfiguracaoForm";
 import { buscarConfiguracaoExploracaoImoveis } from "@/lib/exploracao-imoveis";
 import { ExploracaoImoveisConfiguracaoForm } from "@/components/admin/ExploracaoImoveisConfiguracaoForm";
+import { buscarIntegracoesOrganizacao } from "@/app/app/configuracoes/integracoes-actions";
+import { IntegracoesConfiguracaoForm } from "@/components/admin/integracoes/IntegracoesConfiguracaoForm";
 
 export default async function ConfiguracoesPage() {
   const organizationId = await requireOrganizationId();
@@ -54,6 +56,7 @@ export default async function ConfiguracoesPage() {
     comissaoPadrao,
     configuracaoValidacaoImoveis,
     configuracaoExploracaoImoveis,
+    integracoes,
   ] = await withOrganization(organizationId, () =>
     Promise.all([
       buscarConfiguracaoContato(organizationId),
@@ -80,6 +83,7 @@ export default async function ConfiguracoesPage() {
       buscarComissaoPadrao(organizationId),
       buscarConfiguracaoValidacaoImoveis(organizationId),
       buscarConfiguracaoExploracaoImoveis(organizationId),
+      buscarIntegracoesOrganizacao(organizationId),
     ])
   );
 
@@ -118,6 +122,8 @@ export default async function ConfiguracoesPage() {
       <ValidacaoImoveisConfiguracaoForm config={configuracaoValidacaoImoveis} />
 
       <ExploracaoImoveisConfiguracaoForm config={configuracaoExploracaoImoveis} />
+
+      <IntegracoesConfiguracaoForm integracoes={integracoes} />
     </div>
   );
 }

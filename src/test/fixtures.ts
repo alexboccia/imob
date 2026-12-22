@@ -365,6 +365,11 @@ export async function limparOrganizacao(
   // Fase P.10 — mesmo motivo.
   await prisma.organizationDomain.deleteMany({ where: { organizationId } });
   await prisma.organizationEmailDomain.deleteMany({ where: { organizationId } });
+  // Fase 148 — IntegrationLog e OrganizationIntegration são RESTRICT pra
+  // Organization e não têm Property pra cascatear por tabela: saem aqui,
+  // mesma razão de todo o resto desta função.
+  await prisma.integrationLog.deleteMany({ where: { organizationId } });
+  await prisma.organizationIntegration.deleteMany({ where: { organizationId } });
 
   await prisma.organizationMember.deleteMany({ where: { organizationId } });
   await prisma.organizationSettings.deleteMany({ where: { organizationId } });

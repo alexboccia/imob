@@ -28,6 +28,17 @@ const TENANT_SCOPED_MODELS = new Set([
   "ScheduledActivity",
   "Deal",
   "PortalListing",
+  // Fase 148 — Central de Integrações Imobiliárias. IntegrationLog entra
+  // normalmente (organizationId sempre conhecido antes de logar).
+  // OrganizationIntegration FICA DE FORA de propósito — mesma exceção de
+  // InviteToken/PasswordResetToken/PropertyValidationBatch (ver Fase 145
+  // logo acima): a rota pública do feed só tem o token em mãos, e é
+  // exatamente a consulta por feedTokenHash — sem organizationId ainda,
+  // porque descobrir a organização É o que essa consulta faz — que
+  // revela a quem ele pertence. Todo outro call site real
+  // (src/lib/integracoes/*, Central de Integrações) já conhece o
+  // organizationId e passa explicitamente mesmo assim.
+  "IntegrationLog",
   "FeatureOption",
   "PropertyTypeOption",
   "OrganizationSettings",

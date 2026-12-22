@@ -11,6 +11,7 @@ import {
   History,
   LayoutDashboard,
   Settings,
+  Share2,
   SlidersHorizontal,
   Tags,
   UserRound,
@@ -50,7 +51,8 @@ export type ChaveIconeNav =
   | "assinatura"
   | "manutencao"
   | "auditoria"
-  | "validacao-imoveis";
+  | "validacao-imoveis"
+  | "integracoes";
 
 export const ICONES_NAV: Record<ChaveIconeNav, LucideIcon> = {
   dashboard: LayoutDashboard,
@@ -76,4 +78,5 @@ export const ICONES_NAV: Record<ChaveIconeNav, LucideIcon> = {
   manutencao: Wrench,
   auditoria: History,
   "validacao-imoveis": CalendarClock,
+  integracoes: Share2,
 };

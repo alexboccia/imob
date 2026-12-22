@@ -7,6 +7,7 @@ import {
   ListChecks,
   Images,
   UserRound,
+  Share2,
 } from "lucide-react";
 
 // Redesign da tela de edição de imóvel — as 7 seções da navegação
@@ -38,6 +39,12 @@ export const SECOES_IMOVEL = [
   // pra um ponto da página fora de sequência com os vizinhos dele na
   // barra, o que seria confuso mesmo sem quebrar nada.
   { id: "secao-proprietario", rotulo: "Proprietário", icone: UserRound },
+  // Fase 148 — mesma razão do item acima: formulários próprios
+  // (selecionar/retirar por portal), não podem ficar aninhados dentro
+  // do <form> grande do imóvel. "Portais externos", não "Divulgação",
+  // pra não colidir com o nome da seção de selos/vitrine (linha 2
+  // desta lista), que é sobre o site PRÓPRIO, não sobre terceiros.
+  { id: "secao-portais", rotulo: "Portais externos", icone: Share2 },
 ] as const;
 
 export type SecaoImovelId = (typeof SECOES_IMOVEL)[number]["id"];

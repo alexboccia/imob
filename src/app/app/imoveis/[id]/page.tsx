@@ -17,6 +17,8 @@ import {
   desvincularProprietario,
 } from "@/app/app/imoveis/[id]/proprietario-actions";
 import { ProprietarioImovelCard } from "@/components/admin/imoveis/ProprietarioImovelCard";
+import { buscarStatusPortaisDoImovel } from "@/app/app/imoveis/[id]/portais-actions";
+import { PortaisImovelCard } from "@/components/admin/imoveis/PortaisImovelCard";
 import { STATUS_CONCLUIDOS } from "@/lib/validacao-imovel/elegibilidade";
 import { formatarDataNoFuso } from "@/lib/fuso-horario";
 import { buscarOpcoesCaracteristicas } from "@/lib/caracteristicas";
@@ -30,7 +32,7 @@ import { hasModule } from "@/lib/entitlements";
 import { Card, CardContent } from "@/components/ui/card";
 import { CabecalhoSecao } from "@/components/admin/ui/CabecalhoSecao";
 import { EstadoVazio } from "@/components/admin/ui/EstadoVazio";
-import { Handshake, UserSearch, UserRound } from "lucide-react";
+import { Handshake, UserSearch, UserRound, Share2 } from "lucide-react";
 import { InteresseImovelItem } from "@/components/admin/InteresseImovelItem";
 import { RecomendacaoClienteItem } from "@/components/admin/RecomendacaoClienteItem";
 import { buscarClientesCompativeis } from "@/lib/property-matching";
@@ -94,6 +96,7 @@ export default async function EditarImovelPage({
     organization,
     pessoasDisponiveis,
     ultimaValidacao,
+    portaisDoImovel,
   ] = await Promise.all([
     withOrganization(organizationId, () =>
       Promise.all([
@@ -273,6 +276,9 @@ export default async function EditarImovelPage({
         select: { reviewedAt: true },
       })
     ),
+    // Fase 148 — status deste imóvel em cada portal habilitado pela
+    // organização, pra seção "Portais externos" abaixo.
+    buscarStatusPortaisDoImovel(organizationId, id),
   ]);
 
   if (!imovel) notFound();
@@ -482,6 +488,19 @@ export default async function EditarImovelPage({
           acaoSolicitarValidacao={solicitarValidacaoAoProprietario.bind(null, imovel.id)}
           imovelArquivado={Boolean(imovel.archivedAt)}
         />
+      </section>
+
+      {/* Fase 148 — mesma razão física de "Proprietário" logo acima: os
+          formulários de selecionar/retirar por portal não podem ficar
+          aninhados dentro do <form> grande do imóvel. */}
+      <section id="secao-portais" className="min-w-0 scroll-mt-20 space-y-4">
+        <CabecalhoSecao
+          icone={Share2}
+          titulo="Portais externos"
+          descricao="Em quais portais de terceiros este imóvel deve ser divulgado."
+          tom="azul"
+        />
+        <PortaisImovelCard propertyId={imovel.id} portais={portaisDoImovel} />
       </section>
 
       {/* Fase 80 — ordem espelha a ficha do cliente (Fase 79): o que o

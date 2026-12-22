@@ -361,13 +361,13 @@ model Person {
   archivedByMemberId String?
   archivedByMember   OrganizationMember? @relation("PersonArchivedByMember", fields: [archivedByMemberId], references: [id])
 
-  ownedProperties        Property[]          @relation("PropertyOwner")
-  interactions           Interaction[]
-  leadCapturesResolvidas LeadCapture[]       @relation("LeadCaptureResolvedPerson")
-  deals                  DealPerson[]
-  preference             PersonPreference?
-  propertyInterests      PropertyInterest[]
-  scheduledActivities    ScheduledActivity[]
+  ownedProperties           Property[]                @relation("PropertyOwner")
+  interactions              Interaction[]
+  leadCapturesResolvidas    LeadCapture[]             @relation("LeadCaptureResolvedPerson")
+  deals                     DealPerson[]
+  preference                PersonPreference?
+  propertyInterests         PropertyInterest[]
+  scheduledActivities       ScheduledActivity[]
   // Fase 145 — lotes de validação de imóveis endereçados a ESTA pessoa
   // como proprietária. Só existe quando `ownedProperties` não é vazio;
   // nada aqui força isso (uma Person pode ter lotes "fechados"/expirados
@@ -1641,20 +1641,128 @@ model DealPerson {
   @@map("deal_people")
 }
 
-// Registro de envio/sincronização de um imóvel para um portal externo (ZAP, VivaReal, OLX, Imovelweb, Mercado Livre).
-model PortalListing {
-  id                String       @id @default(cuid())
-  organizationId    String
-  organization      Organization @relation(fields: [organizationId], references: [id])
-  propertyId        String
-  property          Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  portal            String
-  externalListingId String?
-  lastSyncedAt      DateTime?
-  lastError         String?
+// =======================================================================
+// Central de Integrações Imobiliárias (Fase 148)
+// =======================================================================
+// Catálogo FIXO de portais suportados — não é tabela: cada portal tem
+// gerador de XML e regras próprias versionadas no código (ver
+// src/lib/integracoes/provedores.ts), não dado de organização.
+enum IntegrationProvider {
+  CRECI
+  EIMOVEL
+  BUSKAZA
+  DEZTOP
+  LOFT
+}
 
-  @@unique([propertyId, portal])
+// Ação de auditoria registrada em IntegrationLog — cobre tanto ações
+// administrativas (habilitar/desabilitar) quanto eventos do próprio
+// feed (gerado/erro), que não têm um membro por trás (actorMemberId
+// null nesses casos).
+enum IntegrationLogAction {
+  ENABLED
+  DISABLED
+  AUTO_PUBLISH_CHANGED
+  TOKEN_ROTATED
+  PROPERTY_SELECTED
+  PROPERTY_DESELECTED
+  FEED_GENERATED
+  FEED_ERROR
+}
+
+// Configuração de um portal por organização (Fase 148). Nunca existe
+// linha "default habilitada" — enabled começa sempre false, mesmo após
+// a organização configurar os demais campos, para que ativar seja
+// sempre um ato explícito e auditável (ver IntegrationLog).
+model OrganizationIntegration {
+  id             String              @id @default(cuid())
+  organizationId String
+  organization   Organization        @relation(fields: [organizationId], references: [id])
+  provider       IntegrationProvider
+
+  enabled     Boolean @default(false)
+  // true = todo imóvel elegível (visibilidadePublica) entra no feed
+  // automaticamente. false = só os explicitamente selecionados em
+  // PortalListing (seleção manual no cadastro do imóvel).
+  autoPublish Boolean @default(false)
+
+  // Nunca o token em claro — mesmo padrão de convite/recuperação de
+  // senha (src/lib/acesso-token.ts): só o hash fica no banco, o valor
+  // bruto existe apenas na URL do feed mostrada ao admin da organização.
+  feedTokenHash String @unique
+
+  // Dados exigidos pelos conectores (CRECI do responsável no cabeçalho
+  // CRECI/ZAP e no Header do VRSync; contato é o Header/ContactInfo do
+  // VRSync). Nenhum é obrigatório no banco: a ausência vira pendência
+  // visível na Central de Integrações, não erro 500 no feed.
+  creci        String?
+  contactName  String?
+  contactEmail String?
+  contactPhone String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([organizationId, provider])
+  @@map("organization_integrations")
+}
+
+// Seleção e status de divulgação de UM imóvel em UM portal (Fase 148).
+// Substitui o esqueleto anterior (campo `portal: String` solto, nunca
+// usado por nenhuma feature) por um modelo alinhado ao catálogo fixo de
+// provedores e aos estados exigidos pela Central de Integrações.
+//
+// Gerar o XML não prova publicação — por isso EXPORTED só diz "saiu no
+// feed nesta leitura", nunca "o portal publicou". Nenhum destes estados
+// é inventado: refletem exatamente o que este sistema consegue observar
+// (o que ele enviou), nunca o que o portal fez com isso depois.
+enum PortalListingStatus {
+  SELECTED // escolhido para divulgação, ainda não saiu em nenhum feed
+  EXPORTED // apareceu no XML na última geração do feed
+  PENDING // selecionado mas bloqueado por campo obrigatório ausente
+  WITHDRAWN // retirada solicitada; sai do próximo feed, registro fica para auditoria
+}
+
+model PortalListing {
+  id             String              @id @default(cuid())
+  organizationId String
+  organization   Organization        @relation(fields: [organizationId], references: [id])
+  propertyId     String
+  property       Property            @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  provider       IntegrationProvider
+  status         PortalListingStatus @default(SELECTED)
+
+  // Nenhum ID externo é gerado/guardado à parte: property.id já é
+  // permanente, único e estável — é o próprio identificador usado nos
+  // feeds (reference_code/CodigoImovel/ListingID), sem precisar de um
+  // segundo valor pra manter sincronizado.
+  lastExportedAt DateTime?
+  withdrawnAt    DateTime?
+  lastError      String?
+
+  @@unique([propertyId, provider])
+  @@index([organizationId, provider])
   @@map("portal_listings")
+}
+
+// Auditoria de ativação/desativação e de cada geração de feed
+// (Fase 148). propertyId e actorMemberId são opcionais de propósito:
+// ações de organização (ENABLED/DISABLED/TOKEN_ROTATED) não têm imóvel,
+// e eventos do próprio feed (FEED_GENERATED/FEED_ERROR) não têm membro
+// por trás — quem "agiu" foi o portal externo lendo a URL.
+model IntegrationLog {
+  id             String               @id @default(cuid())
+  organizationId String
+  organization   Organization         @relation(fields: [organizationId], references: [id])
+  provider       IntegrationProvider
+  action         IntegrationLogAction
+  propertyId     String?
+  actorMemberId  String?
+  message        String?
+  createdAt      DateTime             @default(now())
+
+  @@index([organizationId, provider, createdAt])
+  @@map("integration_logs")
 }
 
 // Catálogo de opções selecionáveis para as características do imóvel/condomínio (gerenciado em /admin/caracteristicas).
@@ -1914,9 +2022,9 @@ model OrganizationMember {
   // Fase 145 — solicitações de validação cujo imóvel tinha ESTE membro
   // como responsável no momento da criação (cópia, não referência viva:
   // ver PropertyValidationRequest.responsibleMemberId).
-  propertyValidationRequests     PropertyValidationRequest[]           @relation("PropertyValidationResponsibleMember")
+  propertyValidationRequests     PropertyValidationRequest[]          @relation("PropertyValidationResponsibleMember")
   // Analisou (aprovou/rejeitou/confirmou) a resposta do proprietário.
-  reviewedPropertyValidations    PropertyValidationRequest[]           @relation("PropertyValidationReviewedByMember")
+  reviewedPropertyValidations    PropertyValidationRequest[]          @relation("PropertyValidationReviewedByMember")
 
   @@unique([organizationId, userId])
   @@map("organization_members")
@@ -2006,6 +2114,8 @@ model Organization {
   analyticsEvents                     PropertyAnalyticsEvent[]
   deals                               Deal[]
   portalListings                      PortalListing[]
+  organizationIntegrations            OrganizationIntegration[]
+  integrationLogs                     IntegrationLog[]
   featureOptions                      FeatureOption[]
   presentationMaterials               PropertyPresentationMaterial[]
   propertyTypeOptions                 PropertyTypeOption[]
@@ -2181,17 +2291,17 @@ model OrganizationSettings {
   // ativar a automação é uma decisão comercial por imobiliária, nunca um
   // efeito colateral de publicar o código — ver PropertyValidationBatch
   // abaixo para o restante do desenho.
-  propertyValidationEnabled Boolean @default(false)
+  propertyValidationEnabled         Boolean   @default(false)
   // Dias entre uma validação CONCLUÍDA e a próxima elegibilidade do MESMO
   // imóvel. Número inteiro livre entre 30 e 180 (validado em
   // src/lib/validacao-imovel/configuracao.ts antes de qualquer escrita) —
   // nunca um enum fechado, porque o pedido explicitamente rejeita opções
   // predefinidas (ex. só 30/60/90).
-  propertyValidationIntervalDays Int @default(30)
-  propertyValidationReminderEnabled Boolean @default(false)
+  propertyValidationIntervalDays    Int       @default(30)
+  propertyValidationReminderEnabled Boolean   @default(false)
   // 7 ou 15 — únicos dois valores aceitos para o lembrete (diferente da
   // periodicidade, que é livre). Validado no mesmo arquivo acima.
-  propertyValidationReminderDays Int @default(7)
+  propertyValidationReminderDays    Int       @default(7)
   // Quando a automação foi ligada pela ÚLTIMA vez (null = nunca, ou
   // desligada de novo). Usado como piso de elegibilidade para imóveis
   // NUNCA validados (ver dataReferenciaInicial em
@@ -2200,7 +2310,7 @@ model OrganizationSettings {
   // mesmo instante — exatamente o disparo em massa que o pedido pede
   // para evitar. Setado pela action de configurações ao LIGAR a partir
   // de um estado desligado; limpo ao desligar.
-  propertyValidationEnabledAt DateTime?
+  propertyValidationEnabledAt       DateTime?
 
   // -------------------------------------------------------------------
   // Fase 146 — EXPLORAÇÃO INTELIGENTE DE IMÓVEIS (site público)
@@ -2208,7 +2318,7 @@ model OrganizationSettings {
   // Nasce DESLIGADA em toda organização (inclusive as já existentes) —
   // mesma razão da Fase 145: publicar o código não pode, sozinho, mudar
   // a aparência de um site já no ar.
-  exploreImoveisEnabled Boolean @default(false)
+  exploreImoveisEnabled    Boolean  @default(false)
   // Vocabulário fixo: "bairros" | "condominios" | "cidades" | "tipos"
   // (ver CATEGORIAS_EXPLORACAO_VALIDAS em src/lib/exploracao-imoveis.ts).
   // String[] em vez de 4 booleanos: a ORDEM de exibição das abas também
@@ -3116,8 +3226,8 @@ model PropertyValidationBatch {
   // isto: só a submissão via POST consome.
   usedAt    DateTime?
 
-  createdAt DateTime  @default(now())
-  sentAt    DateTime?
+  createdAt      DateTime  @default(now())
+  sentAt         DateTime?
   // Fase 145-D (lembrete) — quando o lembrete configurado
   // (propertyValidationReminderDays) já foi enviado para este lote, pra
   // nunca reenviar duas vezes o mesmo lembrete.
@@ -3152,7 +3262,7 @@ model PropertyValidationRequest {
   // "quem era responsável quando isto aconteceu" é um fato histórico,
   // nunca recalculado.
   responsibleMemberId String?
-  responsibleMember   OrganizationMember?       @relation("PropertyValidationResponsibleMember", fields: [responsibleMemberId], references: [id])
+  responsibleMember   OrganizationMember? @relation("PropertyValidationResponsibleMember", fields: [responsibleMemberId], references: [id])
 
   status PropertyValidationStatus @default(AGUARDANDO_ENVIO)
 
@@ -3162,11 +3272,11 @@ model PropertyValidationRequest {
   // imóvel manualmente enquanto a solicitação estava em aberto).
   snapshotDados Json
 
-  decisao                PropertyValidationDecisao?
+  decisao               PropertyValidationDecisao?
   // Só os campos que o proprietário efetivamente propôs mudar —
   // subconjunto de snapshotDados, nunca o objeto inteiro.
-  alteracoesPropostas    Json?
-  justificativaRejeicao  String?
+  alteracoesPropostas   Json?
+  justificativaRejeicao String?
 
   respondedAt DateTime?
 
