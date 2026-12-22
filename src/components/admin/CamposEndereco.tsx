@@ -6,6 +6,15 @@ import { ESTADOS_BRASIL } from "@/lib/estados-brasil";
 import { ErroCampo } from "@/components/admin/ErroCampo";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Combobox,
+  ComboboxInputGroup,
+  ComboboxInput,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxList,
+  ComboboxItem,
+} from "@/components/ui/combobox";
 
 const MapaLocalizacao = dynamic(
   () => import("@/components/admin/MapaLocalizacao").then((m) => m.MapaLocalizacao),
@@ -219,17 +228,40 @@ export function CamposEndereco({
         </div>
         <div className="lg:col-span-2 space-y-1.5">
           <Label htmlFor="logradouro">Logradouro</Label>
-          <Input
-            id="logradouro"
+          {/* Combobox próprio (mesmo primitivo de RelacionarImovelForm) em
+              vez do <datalist> nativo usado por Bairro/Cidade — a lista do
+              navegador não tem limite de altura nem estilo do site, e com
+              o volume de ruas que o ViaCEP retorna (uma "Rua Augusta"
+              comum devolve dezenas) ficava grande demais e cobria o mapa
+              abaixo. items/inputValue controlados externamente
+              (logradouros, debounce do efeito acima); filter={null} pula o
+              filtro interno do Base UI — a lista já vem filtrada pelo
+              ViaCEP, filtrar nome vs valor de novo no cliente seria
+              redundante e podia até esconder resultado válido. */}
+          <Combobox
+            items={logradouros}
+            filter={null}
+            inputValue={logradouro}
+            onInputValueChange={(valor) => setLogradouro(valor)}
+            onValueChange={(valor) => {
+              if (typeof valor === "string") setLogradouro(valor);
+            }}
             name="logradouro"
-            value={logradouro}
-            onChange={(e) => setLogradouro(e.target.value)}
-            list="lista-logradouros"
-          />
-          <datalist id="lista-logradouros">
-            {logradouroPronto &&
-              logradouros.map((l) => <option key={l} value={l} />)}
-          </datalist>
+          >
+            <ComboboxInputGroup className="h-9">
+              <ComboboxInput id="logradouro" className="text-sm" />
+            </ComboboxInputGroup>
+            <ComboboxContent>
+              <ComboboxEmpty>Nenhuma rua encontrada.</ComboboxEmpty>
+              <ComboboxList>
+                {(item: string) => (
+                  <ComboboxItem key={item} value={item}>
+                    {item}
+                  </ComboboxItem>
+                )}
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="numero">Número</Label>
