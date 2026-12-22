@@ -161,9 +161,14 @@ jobs:
   e2e-shard:
     name: E2E shard ${{ matrix.shard }}/2
     runs-on: ubuntu-latest
-    # 18 min continua sendo o teto de CADA shard — nenhum deles deve
-    # chegar perto (o mais longo mediu ~7 min de job no CI).
-    timeout-minutes: 18
+    # Era 18 min (medido ~7 min de job histórico) — mas toda execução
+    # recente (ver runs de 2026-12-21, bem antes da Fase 148) já batia
+    # no teto e era CANCELADA por timeout, não por falha real de teste:
+    # a suíte E2E cresceu (650+ specs por shard hoje) além da margem que
+    # fazia sentido quando o comentário acima foi escrito. 30 min dá
+    # folga real sem mascarar um hang genuíno (que travaria muito antes
+    # dos 30 min, não logo depois dos 18).
+    timeout-minutes: 30
     strategy:
       # fail-fast desligado de propósito: quando um shard quebra, quero o
       # resultado do outro no mesmo run em vez de um cancelamento que
