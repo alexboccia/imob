@@ -54,6 +54,7 @@ export function CamposEndereco({
   const [estado, setEstado] = useState(v.estado ?? "");
   const [cidades, setCidades] = useState<string[]>([]);
   const [bairros, setBairros] = useState<string[]>([]);
+  const [logradouros, setLogradouros] = useState<string[]>([]);
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [latitude, setLatitude] = useState(
     v.latitude != null ? String(v.latitude) : ""
@@ -98,6 +99,38 @@ export function CamposEndereco({
       cancelado = true;
     };
   }, [cidade]);
+
+  // Autosugestão de Logradouro — mesmo serviço do botão "Buscar
+  // coordenadas" (ViaCEP, já usado por buscarCep acima, sem chave nem
+  // limite de uso conhecido). Precisa de cidade+UF (a busca por
+  // logradouro do ViaCEP é sempre `/ws/{uf}/{cidade}/{logradouro}/`) e de
+  // pelo menos 3 caracteres — abaixo disso o serviço recusa a consulta.
+  // Debounce de 400ms (mesmo valor de TableSearchInput) pra não disparar
+  // uma requisição por tecla digitada.
+  const logradouroPronto = Boolean(cidade) && Boolean(estado) && logradouro.trim().length >= 3;
+  useEffect(() => {
+    if (!logradouroPronto) return;
+    let cancelado = false;
+    const timeoutId = setTimeout(() => {
+      fetch(
+        `https://viacep.com.br/ws/${estado}/${encodeURIComponent(cidade)}/${encodeURIComponent(logradouro.trim())}/json/`
+      )
+        .then((r) => (r.ok ? r.json() : []))
+        .then((dados: { logradouro: string }[]) => {
+          if (cancelado || !Array.isArray(dados)) return;
+          // Nomes únicos — o ViaCEP devolve um resultado por CEP, e uma
+          // rua longa tem vários (ver "Rua Augusta" acima, 3+ CEPs).
+          setLogradouros([...new Set(dados.map((d) => d.logradouro))]);
+        })
+        .catch(() => {
+          if (!cancelado) setLogradouros([]);
+        });
+    }, 400);
+    return () => {
+      cancelado = true;
+      clearTimeout(timeoutId);
+    };
+  }, [logradouro, cidade, estado, logradouroPronto]);
 
   async function buscarCep() {
     const cepLimpo = cep.replace(/\D/g, "");
@@ -191,7 +224,12 @@ export function CamposEndereco({
             name="logradouro"
             value={logradouro}
             onChange={(e) => setLogradouro(e.target.value)}
+            list="lista-logradouros"
           />
+          <datalist id="lista-logradouros">
+            {logradouroPronto &&
+              logradouros.map((l) => <option key={l} value={l} />)}
+          </datalist>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="numero">Número</Label>
