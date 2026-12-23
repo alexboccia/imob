@@ -36,7 +36,7 @@ const FUNCIONALIDADES = [
     titulo: "Divulgação pronta em segundos",
     texto:
       "A partir de uma foto real já cadastrada, o sistema compõe a imagem para Instagram Feed, Story ou WhatsApp com preço, bairro e características reais do imóvel. Sem IA alterando a foto.",
-    imagem: null,
+    imagem: "/screenshots/institucional/divulgacao.jpg",
   },
 ];
 
