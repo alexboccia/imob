@@ -63,7 +63,8 @@ const FAQ = [
   },
   {
     pergunta: "Tem integração com portais de anúncio (ZAP, VivaReal etc.)?",
-    resposta: "Não, atualmente não há essa integração.",
+    resposta:
+      "Com ZAP e VivaReal diretamente, não. Hoje a integração gratuita funciona com o CRECI Brasil e o EIMOVEL — o imóvel cadastrado no sistema já sai publicado automaticamente nesses portais.",
   },
   {
     pergunta: "Como funciona a demonstração?",

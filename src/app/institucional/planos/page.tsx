@@ -28,11 +28,12 @@ export const dynamic = "force-dynamic";
 // Todos os planos liberam as mesmas funcionalidades — o que muda entre
 // eles é o limite de imóveis e o número de usuários incluídos. O
 // primeiro item da lista é por plano (limite de imóveis); os demais
-// sete são comuns aos quatro.
+// oito são comuns aos quatro.
 const FUNCIONALIDADES_COMUNS = [
   "Pipeline de negociações",
   "Agenda e visitas",
   "Gerador de divulgação automático",
+  "Integração com portais gratuitos (CRECI, EIMOVEL)",
   "Comissões com divisão entre participantes",
   "Site imobiliário próprio",
   "Analytics comercial",
