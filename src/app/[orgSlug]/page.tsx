@@ -181,7 +181,7 @@ export default async function HomePage({
 
       {temVitrine ? null : geral.length === 0 ? (
         <section className="mx-auto max-w-6xl px-4 py-12">
-          <h2 className={`${TITULO_SECAO} mb-6`}>Imóveis disponíveis</h2>
+          <h2 className={`${TITULO_SECAO} mb-6`}>Últimas novidades</h2>
           <p className="text-gray-500">
             Nenhum imóvel publicado ainda. Assim que forem cadastrados no
             painel administrativo, eles aparecerão aqui.
@@ -189,7 +189,7 @@ export default async function HomePage({
         </section>
       ) : (
         <SecaoImoveis
-          titulo="Imóveis disponíveis"
+          titulo="Últimas novidades"
           imoveis={geral.map(paraImovelCard)}
           verTudoHref={`${basePath}/imoveis`}
           basePath={basePath}
