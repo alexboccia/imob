@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { ImovelCard } from "@/components/ImovelCard";
 import { SeletorOrdenacao } from "@/components/SeletorOrdenacao";
+import { SeletorQuantidadePorPagina } from "@/components/SeletorQuantidadePorPagina";
 import { FiltrosImoveis } from "@/components/FiltrosImoveis";
 import { PaginacaoPublica } from "@/components/PaginacaoPublica";
 import { SELECT_IMOVEL_CARD, paraImovelCard } from "@/lib/imovel-card";
@@ -47,12 +48,16 @@ export async function generateMetadata({
   });
 }
 
-// Grade de 3 colunas — 12 é um múltiplo redondo de linhas completas.
-const PAGE_SIZE_PADRAO_PUBLICO = 12;
-const PAGE_SIZE_MAXIMO_PUBLICO = 24;
+// Padrão e opções do seletor "Exibir" alinhados: 10/20/30/50 (ver
+// SeletorQuantidadePorPagina) — o padrão é sempre a primeira opção, pra
+// nunca mostrar um valor no Select que não corresponde a nenhum item da
+// lista (mesma classe de bug já documentada no SeletorOrdenacao).
+const PAGE_SIZE_PADRAO_PUBLICO = 10;
+const PAGE_SIZE_MAXIMO_PUBLICO = 50;
 
 type SearchParams = {
   page?: string;
+  pageSize?: string;
   busca?: string;
   finalidade?: string;
   tipo?: string | string[];
@@ -276,6 +281,7 @@ export default async function ListaImoveisPage({
           destaque: params.destaque ?? "",
           oportunidade: params.oportunidade ?? "",
           ordenar: params.ordenar ?? "",
+          pageSize: params.pageSize ?? "",
           // Sem isto, aplicar qualquer filtro pela barra apagaria o
           // corretor: FiltrosImoveis remonta a query do zero a cada
           // busca, e só sobrevive o que ele conhece.
@@ -316,7 +322,10 @@ export default async function ListaImoveisPage({
             {totalCount} {totalCount === 1 ? "imóvel encontrado" : "imóveis encontrados"}
           </span>
         </h1>
-        <SeletorOrdenacao valorAtual={params.ordenar ?? "relevantes"} />
+        <div className="flex items-center gap-4 flex-wrap">
+          <SeletorOrdenacao valorAtual={params.ordenar ?? "relevantes"} />
+          <SeletorQuantidadePorPagina valorAtual={params.pageSize ?? String(PAGE_SIZE_PADRAO_PUBLICO)} />
+        </div>
       </div>
 
       {imoveis.length === 0 ? (
