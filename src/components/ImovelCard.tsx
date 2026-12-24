@@ -163,7 +163,11 @@ export function ImovelCard({
               size="icon"
               onClick={anterior}
               aria-label="Foto anterior"
-              className="absolute left-1 top-1/2 -translate-y-1/2 z-10 size-7 rounded-full bg-white/80 opacity-0 group-hover:opacity-100 hover:bg-white"
+              // pointer-coarse (touch, sem hover persistente): sempre visível
+              // — sem isto, a seta ficava com opacity-0 e NUNCA aparecia no
+              // celular, porque group-hover nunca entra em efeito sem mouse.
+              // No desktop (pointer-fine) continua só aparecendo no hover.
+              className="absolute left-1 top-1/2 -translate-y-1/2 z-10 size-7 rounded-full bg-white/80 opacity-0 pointer-coarse:opacity-100 group-hover:opacity-100 hover:bg-white"
             >
               <IconeChevronEsquerdo className="w-4 h-4" />
             </Button>
@@ -173,7 +177,7 @@ export function ImovelCard({
               size="icon"
               onClick={proxima}
               aria-label="Próxima foto"
-              className="absolute right-1 top-1/2 -translate-y-1/2 z-10 size-7 rounded-full bg-white/80 opacity-0 group-hover:opacity-100 hover:bg-white"
+              className="absolute right-1 top-1/2 -translate-y-1/2 z-10 size-7 rounded-full bg-white/80 opacity-0 pointer-coarse:opacity-100 group-hover:opacity-100 hover:bg-white"
             >
               <IconeChevronDireito className="w-4 h-4" />
             </Button>
