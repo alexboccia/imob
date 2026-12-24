@@ -1,12 +1,31 @@
-import { CATALOGO_TEMAS, TEMA_PADRAO_ID, THEME_ID_CUSTOMIZADO, type Tema } from "@/lib/branding/temas";
+"use client";
 
-function SwatchTema({ tema, selecionado }: { tema: Tema; selecionado: boolean }) {
+import { useEffect, useRef, useState } from "react";
+import {
+  CATALOGO_TEMAS,
+  LABEL_TEMA_CUSTOMIZADO,
+  TEMA_PADRAO_ID,
+  THEME_ID_CUSTOMIZADO,
+  type Tema,
+} from "@/lib/branding/temas";
+import { assinarPaleta } from "@/lib/branding/canal-previa-tema";
+
+function SwatchTema({
+  tema,
+  selecionado,
+  inputRef,
+}: {
+  tema: Tema;
+  selecionado: boolean;
+  inputRef?: React.Ref<HTMLInputElement>;
+}) {
   return (
     <label
       key={tema.id}
       className="relative flex min-w-0 flex-col items-start gap-2 rounded-lg border p-3 cursor-pointer sm:flex-row sm:items-center has-[:checked]:border-primary has-[:checked]:ring-1 has-[:checked]:ring-primary"
     >
       <input
+        ref={inputRef}
         type="radio"
         name="themeId"
         value={tema.id}
@@ -39,12 +58,25 @@ function SwatchTema({ tema, selecionado }: { tema: Tema; selecionado: boolean })
 // já o faz aparecer aqui (e ser aceito pela action, que monta o enum de
 // themeId a partir das mesmas chaves).
 //
-// temaCustomizado (opcional): quando a organização já gerou/aplicou uma
-// paleta a partir do logotipo (ver GeradorTemaLogotipo.tsx), aparece como
-// uma pastilha a mais no fim desta mesma grade — mesmo componente/estilo
-// dos temas prontos, só que com as cores geradas em vez de escritas à
-// mão. Some da lista se a organização nunca gerou uma (nada pra mostrar
-// ainda), mas nunca impede voltar a escolher qualquer tema do catálogo.
+// "Personalizado" SEMPRE aparece como a última pastilha da grade — não só
+// quando a organização já salvou uma paleta antes. Antes desta correção,
+// a pastilha só existia depois de um primeiro save bem-sucedido, o que
+// criava um impasse: gerar a paleta pelo logotipo (GeradorTemaLogotipo,
+// card irmão) editava as cores e a prévia, mas o radio "themeId" nunca
+// saía do tema predefinido que estava marcado — ao clicar em "Salvar
+// alterações", a action gravava customTheme como null (ver
+// configuracoes/actions.ts:351, que só persiste a paleta do formulário
+// quando themeId === THEME_ID_CUSTOMIZADO) e a paleta gerada se perdia em
+// silêncio, mesmo a prévia mostrando as cores novas corretamente.
+//
+// A correção: este componente assina o mesmo canal de evento que o editor
+// de cores publica (assinarPaleta/publicarPaleta, Fase 62) e, a cada
+// paleta nova (gerar pelo logotipo, restaurar padrão, digitar um hex
+// válido ou usar o conta-gotas), marca o radio "Personalizado" como
+// selecionado via ref direta no DOM — sem levantar o estado da paleta
+// pra cá (o comentário original do canal já explica por que isso foi
+// descartado: re-renderizaria a tela inteira a cada tecla digitada). Só
+// esta pastilha re-renderiza, pra mostrar as cores em tempo real.
 export function SeletorTema({
   themeIdAtual,
   temaCustomizado,
@@ -52,7 +84,28 @@ export function SeletorTema({
   themeIdAtual: string | null;
   temaCustomizado?: Tema | null;
 }) {
-  const selecionado = themeIdAtual ?? TEMA_PADRAO_ID;
+  const selecionadoInicial = themeIdAtual ?? TEMA_PADRAO_ID;
+
+  // Até a organização gerar sua primeira paleta, a pastilha "Personalizado"
+  // mostra as cores do tema padrão só como referência visual — some assim
+  // que o editor publicar a primeira paleta de verdade.
+  const [temaPersonalizadoAoVivo, setTemaPersonalizadoAoVivo] = useState<Tema>(
+    temaCustomizado ?? { ...CATALOGO_TEMAS[TEMA_PADRAO_ID], id: THEME_ID_CUSTOMIZADO }
+  );
+  const radioPersonalizadoRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    return assinarPaleta((tokens) => {
+      setTemaPersonalizadoAoVivo((atual) => ({ ...atual, ...tokens }));
+      // Qualquer evento vindo do editor significa que a pessoa está
+      // ativamente personalizando a paleta — selecionar o radio
+      // "Personalizado" é o que garante que o "Salvar alterações" (campo
+      // comum do formulário, não um botão à parte) persista essa paleta
+      // em vez de descartá-la por causa do tema predefinido que estava
+      // marcado antes.
+      if (radioPersonalizadoRef.current) radioPersonalizadoRef.current.checked = true;
+    });
+  }, []);
 
   return (
     <div className="min-w-0 space-y-1.5">
@@ -63,14 +116,13 @@ export function SeletorTema({
       </p>
       <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {Object.values(CATALOGO_TEMAS).map((tema) => (
-          <SwatchTema key={tema.id} tema={tema} selecionado={tema.id === selecionado} />
+          <SwatchTema key={tema.id} tema={tema} selecionado={tema.id === selecionadoInicial} />
         ))}
-        {temaCustomizado && (
-          <SwatchTema
-            tema={temaCustomizado}
-            selecionado={selecionado === THEME_ID_CUSTOMIZADO}
-          />
-        )}
+        <SwatchTema
+          tema={{ ...temaPersonalizadoAoVivo, label: LABEL_TEMA_CUSTOMIZADO }}
+          selecionado={selecionadoInicial === THEME_ID_CUSTOMIZADO}
+          inputRef={radioPersonalizadoRef}
+        />
       </div>
     </div>
   );
