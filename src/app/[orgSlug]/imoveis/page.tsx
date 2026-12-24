@@ -323,8 +323,8 @@ export default async function ListaImoveisPage({
           </span>
         </h1>
         <div className="flex items-center gap-4 flex-wrap">
-          <SeletorOrdenacao valorAtual={params.ordenar ?? "relevantes"} />
           <SeletorQuantidadePorPagina valorAtual={params.pageSize ?? String(PAGE_SIZE_PADRAO_PUBLICO)} />
+          <SeletorOrdenacao valorAtual={params.ordenar ?? "relevantes"} />
         </div>
       </div>
 
