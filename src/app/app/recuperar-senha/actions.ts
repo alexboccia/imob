@@ -12,6 +12,7 @@ import {
   expiracaoReset,
   linkRedefinicao,
 } from "@/lib/acesso-token";
+import { resolverBaseUrlPublica } from "@/lib/platform/organization-domain";
 import { enviarEmailRecuperacaoSenha } from "@/lib/email";
 
 // =======================================================================
@@ -43,9 +44,11 @@ export async function pedirRecuperacaoSenha(
   // "e-mail inválido" já separa o espaço de busca de um atacante.
   const emailValido = email && emailSchema.safeParse(email).success ? email : null;
 
+  const listaHeaders = await headers();
+
   const store = obterKvStore();
   if (store) {
-    const ip = obterIpCliente(await headers());
+    const ip = obterIpCliente(listaHeaders);
     const limite = await verificarLimiteRecuperacaoSenha(store, {
       ip,
       emailNormalizado: emailValido,
@@ -55,12 +58,20 @@ export async function pedirRecuperacaoSenha(
     if (!limite.permitido) return { enviado: true };
   }
 
-  if (emailValido) await criarEEnviarRecuperacao(emailValido);
+  if (emailValido) {
+    // Resolvido do Host da própria requisição (mesmo mecanismo seguro da
+    // tela de login, ver resolverBaseUrlPublica) — é o que faz o link do
+    // e-mail sair no domínio próprio da organização (ex:
+    // www.hbocciaimoveis.com.br) quando foi dali que o pedido veio, em
+    // vez de sempre NEXT_PUBLIC_SITE_URL.
+    const baseUrl = await resolverBaseUrlPublica(listaHeaders.get("host"));
+    await criarEEnviarRecuperacao(emailValido, baseUrl);
+  }
 
   return { enviado: true };
 }
 
-async function criarEEnviarRecuperacao(email: string): Promise<void> {
+async function criarEEnviarRecuperacao(email: string, baseUrl: string): Promise<void> {
   const usuario = await prisma.user.findUnique({
     where: { email },
     select: { id: true, active: true, email: true },
@@ -105,6 +116,6 @@ async function criarEEnviarRecuperacao(email: string): Promise<void> {
   // nada é revelado, e a pessoa pode pedir de novo.
   await enviarEmailRecuperacaoSenha({
     para: usuario.email,
-    linkRedefinicao: linkRedefinicao(token),
+    linkRedefinicao: linkRedefinicao(token, baseUrl),
   });
 }

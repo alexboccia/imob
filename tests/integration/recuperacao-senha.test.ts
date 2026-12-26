@@ -25,6 +25,7 @@ vi.mock("@/lib/email", () => ({
 }));
 
 import bcrypt from "bcryptjs";
+import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { criarCenario, criarUsuario, criarMembro } from "@/test/fixtures";
 import { hashToken } from "@/lib/acesso-token";
@@ -78,6 +79,52 @@ async function usuarioComAcesso(cenario: Cenario, email?: string) {
   });
   return usuario;
 }
+
+// =======================================================================
+// Link do e-mail usa o domínio próprio da organização (host da
+// requisição), quando ele existir e estiver CUSTOM/ACTIVE.
+// =======================================================================
+describe("link de redefinição segue o domínio da requisição", () => {
+  afterEach(() => {
+    vi.mocked(headers).mockReset();
+    vi.mocked(headers).mockImplementation(async () => new Headers());
+  });
+
+  test("Host de domínio CUSTOM ativo: o link sai nesse domínio, não em NEXT_PUBLIC_SITE_URL", async () => {
+    const cenario = await novoCenario();
+    const usuario = await usuarioComAcesso(cenario);
+    await prisma.organizationDomain.create({
+      data: {
+        organizationId: cenario.organization.id,
+        hostname: "www.dominio-proprio-teste.test",
+        type: "CUSTOM",
+        status: "ACTIVE",
+        verificationToken: "token-teste-reset",
+      },
+    });
+    vi.mocked(headers).mockResolvedValueOnce(
+      new Headers({ host: "www.dominio-proprio-teste.test" })
+    );
+
+    await pedirRecuperacaoSenha({ enviado: false }, formData({ email: usuario.email }));
+
+    expect(emailsEnviados).toHaveLength(1);
+    expect(emailsEnviados[0].link.startsWith("https://www.dominio-proprio-teste.test/")).toBe(true);
+  });
+
+  test("Host sem domínio CUSTOM conhecido: cai no padrão de sempre (NEXT_PUBLIC_SITE_URL)", async () => {
+    const cenario = await novoCenario();
+    const usuario = await usuarioComAcesso(cenario);
+    vi.mocked(headers).mockResolvedValueOnce(
+      new Headers({ host: "host-desconhecido-nunca-cadastrado.test" })
+    );
+
+    await pedirRecuperacaoSenha({ enviado: false }, formData({ email: usuario.email }));
+
+    expect(emailsEnviados).toHaveLength(1);
+    expect(emailsEnviados[0].link).not.toContain("host-desconhecido-nunca-cadastrado.test");
+  });
+});
 
 describe("pedido de recuperação", () => {
   test("e-mail cadastrado gera token e envia link", async () => {

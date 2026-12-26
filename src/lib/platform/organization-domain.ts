@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { normalizarHostname, hostnameReservado, hostnameInstitucional } from "@/lib/platform/hostname";
+import { getSiteUrl } from "@/lib/site-url";
 
 // Mesmo padrão de gerarTokenAcesso (src/lib/platform/invite.ts) — 192
 // bits de entropia, nunca reaproveitado como segredo de sessão. V1 não
@@ -87,4 +88,20 @@ export async function resolverOrigemPublicacao(hostBruto: string | null): Promis
   if (!dominio) return { tipo: "desconhecido" };
 
   return { tipo: "custom", hostname: host, organizationId: dominio.organizationId };
+}
+
+// Base de URL pra links enviados por e-mail (hoje: recuperação de senha)
+// que precisam sair no domínio que a pessoa estava usando, em vez de
+// sempre NEXT_PUBLIC_SITE_URL. Mesmo raciocínio de segurança de
+// resolverIdentidadeVisual (src/lib/identidade-visual-login.ts): só o
+// Host já resolve a organização com segurança no único caso em que isso é
+// inequívoco — domínio CUSTOM confirmado (ACTIVE) de uma organização
+// específica. Fora disso (host global compartilhado, institucional ou
+// desconhecido) não há como saber a organização certa sem contexto de
+// sessão — cai no comportamento de sempre (NEXT_PUBLIC_SITE_URL), exatamente
+// como antes desta função existir.
+export async function resolverBaseUrlPublica(hostBruto: string | null): Promise<string> {
+  const origem = await resolverOrigemPublicacao(hostBruto);
+  if (origem.tipo === "custom") return `https://${origem.hostname}`;
+  return getSiteUrl("");
 }

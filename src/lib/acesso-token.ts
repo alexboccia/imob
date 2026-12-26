@@ -66,8 +66,13 @@ export function linkConvite(token: string): string {
   return getSiteUrl(`/app/convite/${token}`);
 }
 
-export function linkRedefinicao(token: string): string {
-  return getSiteUrl(`/app/redefinir-senha/${token}`);
+// baseUrl (opcional): origem do domínio CUSTOM da organização, já
+// resolvida com segurança a partir do Host da requisição (ver
+// resolverBaseUrlPublica em @/lib/platform/organization-domain) — nunca
+// o Host cru. Sem ela, cai no padrão de sempre (NEXT_PUBLIC_SITE_URL).
+export function linkRedefinicao(token: string, baseUrl?: string): string {
+  const caminho = `/app/redefinir-senha/${token}`;
+  return baseUrl ? `${baseUrl}${caminho}` : getSiteUrl(caminho);
 }
 
 export function linkRedefinicaoPlataforma(token: string): string {
