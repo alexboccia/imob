@@ -12,8 +12,47 @@ import { registrarFalhaLogin, registrarSucessoLogin } from "@/lib/rate-limit";
 // JWT com claims novas sem exigir novo login — é o que permite trocar de
 // organização sem sair e voltar. O nome carrega o aviso de instabilidade
 // da API; o uso é único e está isolado em uma action (Fase 26).
+// Só aqui (NUNCA em auth.config.ts, que também roda em edge/middleware
+// sem Prisma) — o callback padrão de `redirect` do Auth.js descarta
+// qualquer URL absoluta cuja origem não bata com a "baseUrl" interna dele
+// (computada a partir de AUTH_URL, quando definida — e é por isso que
+// "Sair" ia sempre para NEXT_PUBLIC_SITE_URL, mesmo passando a URL certa
+// em signOut({ redirectTo })). Reaproveita a MESMA fonte confiável de
+// resolverBaseUrlPublica: só aceita a origem customizada se existir um
+// OrganizationDomain CUSTOM/ACTIVE com aquele hostname — nunca aceita
+// origem arbitrária.
+async function redirectComDominioProprio({
+  url,
+  baseUrl,
+}: {
+  url: string;
+  baseUrl: string;
+}): Promise<string> {
+  if (url.startsWith("/")) return `${baseUrl}${url}`;
+  try {
+    const alvo = new URL(url);
+    if (alvo.origin === baseUrl) return url;
+    const dominio = await prisma.organizationDomain.findFirst({
+      where: { hostname: alvo.hostname, type: "CUSTOM", status: "ACTIVE" },
+      select: { id: true },
+    });
+    if (dominio) return url;
+  } catch {
+    // URL malformada cai no fallback de baseUrl abaixo, como o padrão do Auth.js.
+  }
+  return baseUrl;
+}
+
+// unstable_update é o caminho suportado do Auth.js v5 para reemitir o
+// JWT com claims novas sem exigir novo login — é o que permite trocar de
+// organização sem sair e voltar. O nome carrega o aviso de instabilidade
+// da API; o uso é único e está isolado em uma action (Fase 26).
 export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
   ...authConfig,
+  callbacks: {
+    ...authConfig.callbacks,
+    redirect: redirectComDominioProprio,
+  },
   providers: [
     Credentials({
       credentials: {

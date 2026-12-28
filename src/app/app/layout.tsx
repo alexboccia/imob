@@ -1,7 +1,9 @@
 import { ExternalLink } from "lucide-react";
+import { headers } from "next/headers";
 import { auth, signOut } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getSiteUrl, resolverBasePath } from "@/lib/site-url";
+import { resolverBaseUrlPublica } from "@/lib/platform/organization-domain";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { AdminMobileNav } from "@/components/admin/AdminMobileNav";
@@ -232,7 +234,16 @@ export default async function AdminLayout({
         action: "logout",
       });
     }
-    await signOut({ redirectTo: "/app/login" });
+    // redirectTo relativo ("/app/login") deixava o Auth.js decidir sozinho
+    // a origem absoluta do redirect — e em produção, atrás de domínio
+    // customizado, isso aterrissava sempre em NEXT_PUBLIC_SITE_URL
+    // (demo.syntaks.com.br), não no domínio que a pessoa estava usando.
+    // Resolvendo explicitamente pelo Host da requisição (mesmo mecanismo
+    // seguro de resolverBaseUrlPublica — nunca confia cego no header, só
+    // em domínios CUSTOM/ACTIVE já confirmados no banco) o "Sair" volta
+    // pro mesmo domínio em que a pessoa estava.
+    const baseUrl = await resolverBaseUrlPublica((await headers()).get("host"));
+    await signOut({ redirectTo: `${baseUrl}/app/login` });
   }
 
   // Uma lista só para sidebar e menu mobile: `liberado` (portão de
