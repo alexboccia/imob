@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/sonner";
 const NAV_LINKS = [
   { href: "/platform", label: "Dashboard" },
   { href: "/platform/organizations", label: "Organizations" },
+  { href: "/platform/cobranca", label: "Cobrança" },
   { href: "/platform/plans", label: "Plans" },
   { href: "/platform/operators", label: "Operators" },
   { href: "/platform/configuracoes", label: "Configurações" },
