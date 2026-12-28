@@ -1033,6 +1033,13 @@ async function main() {
           // Fase 26 — imóveis fixos das organizações multi-org.
           "e2e-imovel-multi-a",
           "e2e-imovel-multi-b",
+          // Logs de Auditoria — tem uma negociação ativa de propósito
+          // (é o que o testa o bloqueio de exclusão). Sem esta exclusão,
+          // o deleteMany acima esbarrava sempre na FK
+          // property_interests_propertyId_fkey, porque a negociação que
+          // o mantém bloqueado é exatamente o que precisa sobreviver
+          // entre rodadas de seed.
+          IDS_E2E.imovelBloqueadoOrgA,
         ],
       },
     },
