@@ -20,8 +20,10 @@ import {
   CardTitle,
   CardContent,
 } from "@/components/ui/card";
+import { ESTADOS_ASSINATURA } from "@/lib/assinatura";
 import { AlterarPlanoForm } from "./AlterarPlanoForm";
 import { EstenderTrialForm } from "./EstenderTrialForm";
+import { CobrancaForm } from "./CobrancaForm";
 import { OverridesForm } from "./OverridesForm";
 import { DeletarOrganizationForm } from "./DeletarOrganizationForm";
 import { ReenviarConviteForm } from "./ReenviarConviteForm";
@@ -115,18 +117,20 @@ export default async function OrganizationDetailsPage({
     resolverOnboarding(id),
   ]);
 
-  const trial = organization.plan.isTrial
-    ? await prisma.subscription.findFirst({
-        where: { organizationId: id, status: "TRIALING" },
-        orderBy: { createdAt: "desc" },
-        select: { currentPeriodStart: true, currentPeriodEnd: true },
-      })
-    : null;
+  // Assinatura mais recente da organização, de QUALQUER status — antes
+  // só era buscada para organizações em trial (única escrita que
+  // existia). A área de Cobrança abaixo é o primeiro writer para planos
+  // pagos (ver atualizarCobranca em ./actions), então esta busca
+  // precisa valer pra toda organização, não só isTrial.
+  const assinaturaAtual = await prisma.subscription.findFirst({
+    where: { organizationId: id },
+    orderBy: { createdAt: "desc" },
+  });
 
   const agora = new Date();
   const diasRestantesTrial =
-    trial?.currentPeriodEnd != null
-      ? Math.ceil((trial.currentPeriodEnd.getTime() - agora.getTime()) / (24 * 60 * 60 * 1000))
+    organization.plan.isTrial && assinaturaAtual?.currentPeriodEnd != null
+      ? Math.ceil((assinaturaAtual.currentPeriodEnd.getTime() - agora.getTime()) / (24 * 60 * 60 * 1000))
       : null;
 
   type Feature = "PROPERTIES" | "PHOTOS_PER_PROPERTY" | "USERS" | "CRM_CLIENTS";
@@ -266,10 +270,11 @@ export default async function OrganizationDetailsPage({
                     ativo{diasRestantesTrial != null && ` — ${diasRestantesTrial} dia${diasRestantesTrial === 1 ? "" : "s"} restante${diasRestantesTrial === 1 ? "" : "s"}`}
                   </span>
                 )}
-                {trial && (
+                {assinaturaAtual && (
                   <span className="text-muted-foreground">
                     {" "}
-                    ({formatarData(trial.currentPeriodStart)} até {formatarData(trial.currentPeriodEnd)})
+                    ({formatarData(assinaturaAtual.currentPeriodStart)} até{" "}
+                    {formatarData(assinaturaAtual.currentPeriodEnd)})
                   </span>
                 )}
               </p>
@@ -288,6 +293,44 @@ export default async function OrganizationDetailsPage({
               </span>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardTitle className="text-base">
+            Cobrança
+            {assinaturaAtual && (
+              <Badge
+                variant={assinaturaAtual.status === "ACTIVE" ? "default" : "secondary"}
+                className="ml-2"
+              >
+                {ESTADOS_ASSINATURA[assinaturaAtual.status].rotulo}
+              </Badge>
+            )}
+          </CardTitle>
+          <Link
+            href={`/platform/audit?search=${organization.id}`}
+            className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
+          >
+            Ver histórico
+          </Link>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-xs text-muted-foreground">
+            Registro manual — não há gateway de pagamento integrado (ver src/lib/billing/provider.ts). Estas datas e
+            este status não cobram nem renovam nada sozinhos: é o Super Admin que atualiza aqui conforme o pagamento
+            real acontece fora do produto.
+          </p>
+          <CobrancaForm
+            organizationId={organization.id}
+            statusAtual={assinaturaAtual?.status ?? (organization.plan.isTrial ? "TRIALING" : "ACTIVE")}
+            dataInicioISO={
+              assinaturaAtual?.currentPeriodStart?.toISOString() ?? organization.createdAt.toISOString()
+            }
+            dataProximaCobrancaISO={assinaturaAtual?.currentPeriodEnd?.toISOString() ?? null}
+            cancelarAoFimDoPeriodo={assinaturaAtual?.cancelAtPeriodEnd ?? false}
+          />
         </CardContent>
       </Card>
 

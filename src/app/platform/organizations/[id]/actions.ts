@@ -14,6 +14,8 @@ import { logger } from "@/lib/logger";
 import { type ActionState, erroAcessoNegado, erroGenerico, erroValidacao, sucesso } from "@/lib/action-result";
 import { normalizarHostname, hostnameReservado } from "@/lib/platform/hostname";
 import { gerarTokenVerificacaoDominio } from "@/lib/platform/organization-domain";
+import { ESTADOS_ASSINATURA, transicaoPermitida } from "@/lib/assinatura";
+import type { SubscriptionStatus } from "@/generated/prisma/client";
 import { z } from "zod";
 
 // Fase P.9: features agregadas checáveis no guard de downgrade — mesma
@@ -279,6 +281,108 @@ export async function estenderTrial(
 
   revalidatePath(`/platform/organizations/${organizationId}`);
   return sucesso("Trial atualizado.");
+}
+
+// Cobrança (Fase de área de cobrança do Platform Admin) — registro MANUAL
+// do Super Admin, não cobrança automática: não existe gateway integrado
+// (ver src/lib/billing/provider.ts, "nenhum fluxo cria assinatura para
+// plano não-trial" documentado em src/lib/assinatura.ts). Esta action é o
+// primeiro writer de Subscription para organizações PAGAS — sempre
+// atualiza a assinatura mais recente em vez de criar uma nova a cada
+// edição, pra manter "início da assinatura" estável entre trocas de
+// status/data.
+const SUBSCRIPTION_STATUS = ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELED"] as const;
+
+export async function atualizarCobranca(
+  organizationId: string,
+  _prevState: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const operador = await requirePlatformOperator();
+  if (!temPapelPlataforma(operador.role, PAPEIS_PLATAFORMA_TUDO)) return erroAcessoNegado();
+
+  const organizacao = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: { planId: true },
+  });
+  if (!organizacao) return erroGenerico("Organization não encontrada.");
+
+  const statusNovo = formData.get("status");
+  if (typeof statusNovo !== "string" || !SUBSCRIPTION_STATUS.includes(statusNovo as SubscriptionStatus)) {
+    return erroGenerico("Status inválido.");
+  }
+
+  const dataInicioRaw = formData.get("dataInicio");
+  if (typeof dataInicioRaw !== "string" || !dataInicioRaw) {
+    return erroGenerico("Informe a data de início da assinatura.");
+  }
+  const dataInicio = new Date(dataInicioRaw);
+  if (Number.isNaN(dataInicio.getTime())) return erroGenerico("Data de início inválida.");
+
+  const dataProximaCobrancaRaw = formData.get("dataProximaCobranca");
+  let dataProximaCobranca: Date | null = null;
+  if (typeof dataProximaCobrancaRaw === "string" && dataProximaCobrancaRaw) {
+    dataProximaCobranca = new Date(dataProximaCobrancaRaw);
+    if (Number.isNaN(dataProximaCobranca.getTime())) {
+      return erroGenerico("Data da próxima cobrança inválida.");
+    }
+  }
+
+  const cancelarAoFimDoPeriodo = formData.get("cancelarAoFimDoPeriodo") === "on";
+
+  // prismaPlatform: mesma via de escape cross-tenant já usada em
+  // estenderTrial acima — sessão já validada, organização arbitrária.
+  const assinaturaAtual = await prismaPlatform.subscription.findFirst({
+    where: { organizationId },
+    orderBy: { createdAt: "desc" },
+  });
+
+  if (assinaturaAtual && !transicaoPermitida(assinaturaAtual.status, statusNovo as SubscriptionStatus)) {
+    return erroGenerico(
+      `Não é possível mudar de "${ESTADOS_ASSINATURA[assinaturaAtual.status].rotulo}" para "${ESTADOS_ASSINATURA[statusNovo as SubscriptionStatus].rotulo}" diretamente.`
+    );
+  }
+
+  if (assinaturaAtual) {
+    await prismaPlatform.subscription.update({
+      where: { id: assinaturaAtual.id, organizationId },
+      data: {
+        status: statusNovo as SubscriptionStatus,
+        currentPeriodStart: dataInicio,
+        currentPeriodEnd: dataProximaCobranca,
+        cancelAtPeriodEnd: cancelarAoFimDoPeriodo,
+      },
+    });
+  } else {
+    await prismaPlatform.subscription.create({
+      data: {
+        organizationId,
+        planId: organizacao.planId,
+        status: statusNovo as SubscriptionStatus,
+        currentPeriodStart: dataInicio,
+        currentPeriodEnd: dataProximaCobranca,
+        cancelAtPeriodEnd: cancelarAoFimDoPeriodo,
+      },
+    });
+  }
+
+  await logPlatformActivity({
+    platformOperatorId: operador.id,
+    action: "BILLING_UPDATED",
+    entity: "Subscription",
+    entityId: organizationId,
+    organizationId,
+    metadata: {
+      statusAnterior: assinaturaAtual?.status ?? null,
+      statusNovo,
+      dataInicio: dataInicio.toISOString(),
+      dataProximaCobranca: dataProximaCobranca?.toISOString() ?? null,
+      cancelarAoFimDoPeriodo,
+    },
+  });
+
+  revalidatePath(`/platform/organizations/${organizationId}`);
+  return sucesso("Cobrança atualizada.");
 }
 
 const modoOverrideSchema = z.enum(["PADRAO", "ILIMITADO", "PERSONALIZADO"]);

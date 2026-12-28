@@ -65,6 +65,7 @@ import {
   alterarPlano,
   estenderTrial,
   atualizarOverrides,
+  atualizarCobranca,
 } from "@/app/platform/organizations/[id]/actions";
 import { criarOrganization } from "@/app/platform/organizations/nova/actions";
 import { ESTADO_INICIAL_ACAO } from "@/lib/action-result";
@@ -1262,6 +1263,123 @@ describe("Fase P.9 — criarOrganization com plano STARTER cria trial server-sid
 
     const total = await prisma.subscription.count({ where: { organizationId: organizacao.id } });
     expect(total).toBe(0);
+  });
+});
+
+describe("Área de Cobrança (Platform Admin) — atualizarCobranca", () => {
+  let operadorId: string | undefined;
+  let cenario: Awaited<ReturnType<typeof criarCenario>> | undefined;
+  afterEach(async () => {
+    vi.mocked(auth).mockReset();
+    if (cenario) await cenario.destruir();
+    if (operadorId) await destruirPlatformOperator(operadorId);
+    operadorId = undefined;
+    cenario = undefined;
+  });
+
+  test("BA) organização paga sem nenhuma Subscription: cria a primeira, registrando início e próxima cobrança", async () => {
+    const operador = await autenticarComoOperador();
+    operadorId = operador.id;
+    cenario = await criarCenario({ isTrial: false });
+
+    const resultado = await atualizarCobranca(
+      cenario.organization.id,
+      ESTADO_INICIAL_ACAO,
+      formData({
+        status: "ACTIVE",
+        dataInicio: "2026-01-10",
+        dataProximaCobranca: "2026-02-10",
+      })
+    );
+    expect(resultado.success).toBe(true);
+
+    const subscription = await prisma.subscription.findFirstOrThrow({
+      where: { organizationId: cenario.organization.id },
+    });
+    expect(subscription.status).toBe("ACTIVE");
+    expect(subscription.currentPeriodStart!.toISOString().slice(0, 10)).toBe("2026-01-10");
+    expect(subscription.currentPeriodEnd!.toISOString().slice(0, 10)).toBe("2026-02-10");
+  });
+
+  test("BB) uma segunda edição ATUALIZA a mesma Subscription, nunca cria uma segunda linha", async () => {
+    const operador = await autenticarComoOperador();
+    operadorId = operador.id;
+    cenario = await criarCenario({ isTrial: false });
+
+    await atualizarCobranca(
+      cenario.organization.id,
+      ESTADO_INICIAL_ACAO,
+      formData({ status: "ACTIVE", dataInicio: "2026-01-10", dataProximaCobranca: "2026-02-10" })
+    );
+    await atualizarCobranca(
+      cenario.organization.id,
+      ESTADO_INICIAL_ACAO,
+      formData({ status: "ACTIVE", dataInicio: "2026-01-10", dataProximaCobranca: "2026-03-10" })
+    );
+
+    const total = await prisma.subscription.count({ where: { organizationId: cenario.organization.id } });
+    expect(total).toBe(1);
+    const subscription = await prisma.subscription.findFirstOrThrow({
+      where: { organizationId: cenario.organization.id },
+    });
+    expect(subscription.currentPeriodEnd!.toISOString().slice(0, 10)).toBe("2026-03-10");
+  });
+
+  test("BC) recusa transição ilegal de status (CANCELED não pode voltar direto para ACTIVE)", async () => {
+    const operador = await autenticarComoOperador();
+    operadorId = operador.id;
+    cenario = await criarCenario({ isTrial: false });
+
+    await atualizarCobranca(
+      cenario.organization.id,
+      ESTADO_INICIAL_ACAO,
+      formData({ status: "CANCELED", dataInicio: "2026-01-10" })
+    );
+
+    const resultado = await atualizarCobranca(
+      cenario.organization.id,
+      ESTADO_INICIAL_ACAO,
+      formData({ status: "ACTIVE", dataInicio: "2026-01-10" })
+    );
+    expect(resultado.success).toBe(false);
+
+    const subscription = await prisma.subscription.findFirstOrThrow({
+      where: { organizationId: cenario.organization.id },
+    });
+    expect(subscription.status).toBe("CANCELED");
+  });
+
+  test("BD) PLATFORM_ADMIN (sem papel de acesso total) não pode editar a cobrança", async () => {
+    const operador = await autenticarComoOperador("PLATFORM_ADMIN");
+    operadorId = operador.id;
+    cenario = await criarCenario({ isTrial: false });
+
+    const resultado = await atualizarCobranca(
+      cenario.organization.id,
+      ESTADO_INICIAL_ACAO,
+      formData({ status: "ACTIVE", dataInicio: "2026-01-10" })
+    );
+    expect(resultado.success).toBe(false);
+
+    const total = await prisma.subscription.count({ where: { organizationId: cenario.organization.id } });
+    expect(total).toBe(0);
+  });
+
+  test("BE) grava audit log BILLING_UPDATED", async () => {
+    const operador = await autenticarComoOperador();
+    operadorId = operador.id;
+    cenario = await criarCenario({ isTrial: false });
+
+    await atualizarCobranca(
+      cenario.organization.id,
+      ESTADO_INICIAL_ACAO,
+      formData({ status: "ACTIVE", dataInicio: "2026-01-10", dataProximaCobranca: "2026-02-10" })
+    );
+
+    const log = await prisma.platformAuditLog.findFirst({
+      where: { action: "BILLING_UPDATED", entityId: cenario.organization.id },
+    });
+    expect(log).not.toBeNull();
   });
 });
 
