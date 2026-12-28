@@ -98,9 +98,16 @@ export function PreviaIdentidade({
   // a paleta pelo logotipo, o conta-gotas e o "restaurar padrão".
   useEffect(() => assinarPaleta(setPaletaAoVivo), []);
 
+  // "Personalizado" agora é sempre selecionável no formulário (ver
+  // SeletorTema), mesmo antes de qualquer paleta ter sido salva — sem
+  // este ramo, selecioná-lo numa sessão sem customTheme caía no `??
+  // CATALOGO_TEMAS[TEMA_PADRAO_ID]` de baixo, que devolve o tema PADRÃO
+  // com a IDENTIDADE "classic-blue", não "custom". O data-previa-tema
+  // abaixo então mostrava o id errado, mesmo a cor (coincidentemente
+  // igual à do padrão) estando certa.
   const temaSalvo =
-    themeId === THEME_ID_CUSTOMIZADO && temaCustomizado
-      ? temaCustomizado
+    themeId === THEME_ID_CUSTOMIZADO
+      ? (temaCustomizado ?? { ...CATALOGO_TEMAS[TEMA_PADRAO_ID], id: THEME_ID_CUSTOMIZADO })
       : (CATALOGO_TEMAS[themeId] ?? CATALOGO_TEMAS[TEMA_PADRAO_ID]);
 
   // A paleta editada ganha do tema salvo — é o que faz "alterei aqui, vejo

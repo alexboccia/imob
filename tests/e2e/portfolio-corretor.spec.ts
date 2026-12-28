@@ -112,7 +112,10 @@ test.describe("a listagem filtrada mostra o recorte certo", () => {
   });
 
   test("sem o filtro, a listagem continua sendo a de sempre", async ({ page }) => {
-    await page.goto(LISTAGEM);
+    // pageSize explícito: o padrão da listagem pública passou a ser 10
+    // (seletor "Exibir"), e os 12 imóveis públicos desta organização só
+    // cabem todos numa página com um valor maior que isso.
+    await page.goto(`${LISTAGEM}?pageSize=20`);
     await expect(cards(page)).toHaveCount(IMOVEIS_PUBLICOS_DA_ORG);
     await expect(page.locator("[data-filtro-corretor]")).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Resultados da busca");
@@ -168,7 +171,9 @@ test.describe("SEO da faceta", () => {
 
 test.describe("remover o filtro", () => {
   test("o × tira só o corretor e devolve a listagem inteira", async ({ page }) => {
-    await page.goto(`${LISTAGEM}?corretor=${PAULA}`);
+    // pageSize explícito pelo mesmo motivo do teste acima — preservado
+    // pelo link de remover filtro, que mantém os demais parâmetros.
+    await page.goto(`${LISTAGEM}?corretor=${PAULA}&pageSize=20`);
     await page.getByRole("link", { name: /Remover filtro do corretor/ }).click();
     await page.waitForURL((url) => !url.search.includes("corretor"));
 
@@ -253,7 +258,10 @@ test.describe("combinação com os outros filtros", () => {
 
   test("a ordenação preserva o corretor", async ({ page }) => {
     await page.goto(`${LISTAGEM}?corretor=${PAULA}`);
-    await page.getByRole("combobox").click();
+    // Escopado por "Ordenar por": a listagem pública também tem o
+    // seletor "Exibir" (quantidade por página), outro combobox na mesma
+    // tela — um getByRole("combobox") sem escopo resolve para os dois.
+    await page.locator("label", { hasText: "Ordenar por" }).getByRole("combobox").click();
     await page.getByRole("option", { name: "Menor valor" }).click();
     await page.waitForURL(/ordenar=menor_valor/);
 
@@ -277,7 +285,8 @@ test.describe("filtro que não pode representar ninguém", () => {
   });
 
   test("a saída do beco: um link que remove o filtro e devolve a listagem", async ({ page }) => {
-    await page.goto(`${LISTAGEM}?corretor=cmzzzzzzzzzzzzzzzzzzzzzzz`);
+    // pageSize explícito pelo mesmo motivo dos outros dois testes acima.
+    await page.goto(`${LISTAGEM}?corretor=cmzzzzzzzzzzzzzzzzzzzzzzz&pageSize=20`);
     await page.getByRole("link", { name: "Ver imóveis sem este filtro" }).click();
     await page.waitForURL((url) => !url.search.includes("corretor"));
     await expect(cards(page)).toHaveCount(IMOVEIS_PUBLICOS_DA_ORG);
