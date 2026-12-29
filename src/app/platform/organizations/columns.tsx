@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { DataTableColumn } from "@/components/admin/data-table/DataTable";
 
@@ -11,8 +11,11 @@ export type OrganizationRow = {
   slug: string;
   planName: string;
   active: boolean;
+  isDemo: boolean;
+  subscriptionStatusLabel: string | null;
   membersCount: number;
   propertiesCount: number;
+  temDominioPendente: boolean;
   createdAt: string;
   siteUrl: string;
 };
@@ -44,11 +47,25 @@ export const organizationColumns: DataTableColumn<OrganizationRow>[] = [
   {
     accessorKey: "active",
     header: "Status",
+    cell: ({ row }) => (
+      <div className="flex flex-wrap gap-1">
+        {row.original.active ? (
+          <Badge className="bg-green-600 text-white">Ativa</Badge>
+        ) : (
+          <Badge variant="destructive">Suspensa</Badge>
+        )}
+        {row.original.isDemo && <Badge variant="secondary">Demo</Badge>}
+      </div>
+    ),
+  },
+  {
+    accessorKey: "subscriptionStatusLabel",
+    header: "Assinatura",
     cell: ({ row }) =>
-      row.original.active ? (
-        <Badge className="bg-green-600 text-white">Ativa</Badge>
+      row.original.subscriptionStatusLabel ? (
+        <Badge variant="outline">{row.original.subscriptionStatusLabel}</Badge>
       ) : (
-        <Badge variant="destructive">Suspensa</Badge>
+        <span className="text-muted-foreground">—</span>
       ),
   },
   {
@@ -79,5 +96,18 @@ export const organizationColumns: DataTableColumn<OrganizationRow>[] = [
         Ver
       </a>
     ),
+  },
+  {
+    accessorKey: "temDominioPendente",
+    header: "Pendências",
+    cell: ({ row }) =>
+      row.original.temDominioPendente ? (
+        <span className="inline-flex items-center gap-1 text-sm text-amber-600">
+          <AlertTriangle className="w-3.5 h-3.5" />
+          Domínio pendente
+        </span>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
   },
 ];
