@@ -2127,6 +2127,7 @@ model Organization {
   leadCaptures                        LeadCapture[]
   propertyValidationBatches           PropertyValidationBatch[]
   propertyValidationRequests          PropertyValidationRequest[]
+  onboardingManualSteps               OnboardingManualStep[]
 
   // Fase 126 (preparação da Imobiliária Demo, Fase 121/124 — nunca
   // criada automaticamente) — marca uma organização como tenant de
@@ -2679,9 +2680,10 @@ model PlatformOperator {
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
 
-  auditLogs           PlatformAuditLog[]
-  platformSettingsLog PlatformSettings[]
-  passwordResetTokens PlatformPasswordResetToken[]
+  auditLogs             PlatformAuditLog[]
+  platformSettingsLog   PlatformSettings[]
+  passwordResetTokens   PlatformPasswordResetToken[]
+  onboardingManualSteps OnboardingManualStep[]
 
   @@map("platform_operators")
 }
@@ -3110,6 +3112,48 @@ model OrganizationDomain {
 
   @@index([organizationId])
   @@map("organization_domains")
+}
+
+// Fase 151.4 — onboarding de clientes. Registro MANUAL de uma etapa que
+// nenhum dado existente consegue derivar sozinho (treinamento do
+// cliente, implantação concluída), ou a marcação explícita de que uma
+// etapa opcional (hoje só domínio personalizado) NÃO SE APLICA a esta
+// organização — distinto de "pendente": uma organização que usa o
+// subdomínio padrão da Syntaks nunca vai "concluir" o domínio
+// personalizado, e contar essa etapa contra ela inflaria artificialmente
+// o percentual de pendências (brief, seção 151.4: "o percentual de
+// conclusão deve considerar apenas as etapas efetivamente aplicáveis").
+//
+// Uma linha por (organizationId, chave) — ausência de linha = etapa
+// automática (resolverOnboarding calcula sozinho) ou manual ainda não
+// tocada (PENDENTE). Nenhuma etapa automática (organização criada, plano,
+// owner, branding, domínio, SSL, e-mail, assinatura, primeiros imóveis)
+// grava linha aqui — continuam 100% calculadas, como já era antes desta
+// fase (ver P.10.7.1, preservado).
+model OnboardingManualStep {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  // "treinamento_cliente" | "implantacao_concluida" | "dominio_personalizado"
+  // (esta última só quando marcada explicitamente como não aplicável —
+  // nunca como "concluída": domínio é 100% automático quando existe).
+  chave          String
+
+  concluidoEm  DateTime?
+  naoAplicavel Boolean   @default(false)
+  observacoes  String?
+
+  // Quem marcou/alterou pela última vez — nunca anônimo. PlatformAuditLog
+  // (já existente) continua sendo o histórico de AUDITORIA completo; este
+  // campo é só "responsável atual", pro operador saber quem confirmar.
+  platformOperatorId String
+  platformOperator   PlatformOperator @relation(fields: [platformOperatorId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([organizationId, chave])
+  @@map("onboarding_manual_steps")
 }
 
 enum OrganizationEmailDomainStatus {

@@ -370,6 +370,9 @@ export async function limparOrganizacao(
   // mesma razão de todo o resto desta função.
   await prisma.integrationLog.deleteMany({ where: { organizationId } });
   await prisma.organizationIntegration.deleteMany({ where: { organizationId } });
+  // Fase 151.4 — OnboardingManualStep é RESTRICT pra Organization (e pra
+  // PlatformOperator, mas esse lado quem cuida é destruirPlatformOperator).
+  await prisma.onboardingManualStep.deleteMany({ where: { organizationId } });
 
   await prisma.organizationMember.deleteMany({ where: { organizationId } });
   await prisma.organizationSettings.deleteMany({ where: { organizationId } });

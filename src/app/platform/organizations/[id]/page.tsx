@@ -86,6 +86,7 @@ export default async function OrganizationDetailsPage({
     dominios,
     emailDomain,
     onboarding,
+    etapasManuais,
     integracoes,
     auditLogs,
   ] = await Promise.all([
@@ -100,6 +101,7 @@ export default async function OrganizationDetailsPage({
     prisma.organizationDomain.findMany({ where: { organizationId: id }, orderBy: { createdAt: "asc" } }),
     prisma.organizationEmailDomain.findUnique({ where: { organizationId: id } }),
     resolverOnboarding(id),
+    prisma.onboardingManualStep.findMany({ where: { organizationId: id } }),
     prisma.organizationIntegration.findMany({
       where: { organizationId: id },
       // feedTokenHash nunca selecionado — Platform Admin não precisa (e
@@ -219,6 +221,10 @@ export default async function OrganizationDetailsPage({
           onboarding={onboarding}
           diasRestantesTrial={diasRestantesTrial}
           temDominioPendente={dominios.some((d) => d.status === "PENDING")}
+          temDominioCustomCadastrado={dominios.some((d) => d.type === "CUSTOM")}
+          etapaTreinamento={etapasManuais.find((e) => e.chave === "treinamento_cliente") ?? null}
+          etapaImplantacao={etapasManuais.find((e) => e.chave === "implantacao_concluida") ?? null}
+          etapaDominio={etapasManuais.find((e) => e.chave === "dominio_personalizado") ?? null}
         />
       )}
       {aba === "dados-cadastrais" && <DadosCadastraisTab organization={organization} />}

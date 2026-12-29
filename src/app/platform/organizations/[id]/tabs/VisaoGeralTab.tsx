@@ -3,7 +3,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import type { Onboarding } from "@/lib/platform/onboarding";
 import type { resolverEntitlementsOrganizacao, resolverEstadoAcessoOrganizacao } from "@/lib/entitlements";
-import type { Subscription } from "@/generated/prisma/client";
+import type { Subscription, OnboardingManualStep } from "@/generated/prisma/client";
+import { EtapaOnboardingForm } from "../EtapaOnboardingForm";
+import { DominioNaoAplicavelForm } from "../DominioNaoAplicavelForm";
 
 type Organization = {
   id: string;
@@ -13,10 +15,26 @@ type Organization = {
   createdAt: Date;
 };
 
-// Fase 151.2 — Visão geral: identidade, status, indicadores de uso
-// resumidos e atalhos para as demais abas. O card de Onboarding é
-// reaproveitado de resolverOnboarding (já existia antes desta fase,
-// não duplicado aqui).
+const RÓTULO_STATUS_IMPLANTACAO: Record<Onboarding["statusImplantacao"], string> = {
+  NAO_INICIADA: "Não iniciada",
+  EM_ANDAMENTO: "Em andamento",
+  COM_PENDENCIAS: "Com pendências",
+  CONCLUIDA: "Concluída",
+};
+
+const VARIANTE_STATUS_IMPLANTACAO: Record<Onboarding["statusImplantacao"], string> = {
+  NAO_INICIADA: "bg-muted text-muted-foreground",
+  EM_ANDAMENTO: "bg-amber-500 text-white",
+  COM_PENDENCIAS: "bg-red-600 text-white",
+  CONCLUIDA: "bg-green-600 text-white",
+};
+
+// Fase 151.2 (abas) / 151.4 (checklist de implantação estendido) —
+// Visão geral: identidade, status, indicadores de uso resumidos e
+// atalhos para as demais abas. O checklist reaproveita resolverOnboarding
+// (Fase P.10), estendido na 151.4 com etapas automáticas novas
+// (assinatura, primeiros imóveis) e 2 etapas manuais (treinamento,
+// implantação concluída) — nenhum cálculo duplicado.
 export function VisaoGeralTab({
   organization,
   entitlements,
@@ -25,6 +43,10 @@ export function VisaoGeralTab({
   onboarding,
   diasRestantesTrial,
   temDominioPendente,
+  temDominioCustomCadastrado,
+  etapaTreinamento,
+  etapaImplantacao,
+  etapaDominio,
 }: {
   organization: Organization;
   entitlements: Awaited<ReturnType<typeof resolverEntitlementsOrganizacao>>;
@@ -33,38 +55,93 @@ export function VisaoGeralTab({
   onboarding: Onboarding;
   diasRestantesTrial: number | null;
   temDominioPendente: boolean;
+  temDominioCustomCadastrado: boolean;
+  etapaTreinamento: OnboardingManualStep | null;
+  etapaImplantacao: OnboardingManualStep | null;
+  etapaDominio: OnboardingManualStep | null;
 }) {
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            Onboarding
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-base">Implantação</CardTitle>
+          <div className="flex items-center gap-2">
+            <Badge className={VARIANTE_STATUS_IMPLANTACAO[onboarding.statusImplantacao]}>
+              {RÓTULO_STATUS_IMPLANTACAO[onboarding.statusImplantacao]}
+            </Badge>
             {onboarding.publicationStatus === "PRONTO" ? (
-              <Badge className="ml-2 bg-green-600 text-white">Pronta para publicação</Badge>
+              <Badge className="bg-green-600 text-white">Pronta para publicação</Badge>
             ) : (
-              <Badge variant="secondary" className="ml-2">
+              <Badge variant="secondary">
                 {onboarding.publicationStatus.replace("PENDENTE_", "Pendente: ").toLowerCase()}
               </Badge>
             )}
-          </CardTitle>
+          </div>
         </CardHeader>
-        <CardContent>
-          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-sm">
+        <CardContent className="space-y-4">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Progresso (etapas aplicáveis)</span>
+              <span className="font-medium">{onboarding.percentualConclusao}%</span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary"
+                style={{ width: `${onboarding.percentualConclusao}%` }}
+              />
+            </div>
+          </div>
+
+          <ul className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
             {onboarding.itens.map((item) => (
-              <li key={item.chave} className="flex items-center gap-2">
-                <span
-                  className={
-                    item.status === "CONCLUIDO"
-                      ? "text-green-600"
-                      : item.status === "EM_ANDAMENTO"
-                        ? "text-amber-600"
-                        : "text-muted-foreground"
-                  }
-                >
-                  {item.status === "CONCLUIDO" ? "✓" : item.status === "EM_ANDAMENTO" ? "…" : "○"}
-                </span>
-                <span className={item.status === "PENDENTE" ? "text-muted-foreground" : ""}>{item.label}</span>
+              <li key={item.chave} className={item.aplicavel ? "" : "opacity-50"}>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={
+                      !item.aplicavel
+                        ? "text-muted-foreground"
+                        : item.status === "CONCLUIDO"
+                          ? "text-green-600"
+                          : item.status === "EM_ANDAMENTO"
+                            ? "text-amber-600"
+                            : "text-muted-foreground"
+                    }
+                  >
+                    {!item.aplicavel ? "—" : item.status === "CONCLUIDO" ? "✓" : item.status === "EM_ANDAMENTO" ? "…" : "○"}
+                  </span>
+                  <span className={item.aplicavel && item.status !== "PENDENTE" ? "" : "text-muted-foreground"}>
+                    {item.label}
+                    {!item.aplicavel && " (não aplicável)"}
+                  </span>
+                </div>
+                {item.chave === "treinamento_cliente" && (
+                  <div className="mt-1 pl-6">
+                    <EtapaOnboardingForm
+                      organizationId={organization.id}
+                      chave="treinamento_cliente"
+                      concluida={item.status === "CONCLUIDO"}
+                      observacoesAtuais={etapaTreinamento?.observacoes ?? null}
+                    />
+                  </div>
+                )}
+                {item.chave === "implantacao_concluida" && (
+                  <div className="mt-1 pl-6">
+                    <EtapaOnboardingForm
+                      organizationId={organization.id}
+                      chave="implantacao_concluida"
+                      concluida={item.status === "CONCLUIDO"}
+                      observacoesAtuais={etapaImplantacao?.observacoes ?? null}
+                    />
+                  </div>
+                )}
+                {item.chave === "dominio_cadastrado" && !temDominioCustomCadastrado && (
+                  <div className="mt-1 pl-6">
+                    <DominioNaoAplicavelForm
+                      organizationId={organization.id}
+                      naoAplicavel={etapaDominio?.naoAplicavel ?? false}
+                    />
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -110,11 +187,7 @@ export function VisaoGeralTab({
             <CardContent className="py-4">
               <p className="text-xs text-muted-foreground">Domínio</p>
               <p className="text-lg font-semibold">
-                {temDominioPendente ? (
-                  <span className="text-amber-600">Pendente</span>
-                ) : (
-                  "Ver"
-                )}
+                {temDominioPendente ? <span className="text-amber-600">Pendente</span> : "Ver"}
               </p>
             </CardContent>
           </Card>
