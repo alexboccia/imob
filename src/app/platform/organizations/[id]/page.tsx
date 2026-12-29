@@ -1,8 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePlatformOperator } from "@/lib/platform/auth";
 import { prisma } from "@/lib/prisma";
-import { cn } from "@/lib/utils";
 import {
   FEATURE_PROPERTIES,
   FEATURE_USERS,
@@ -11,58 +9,42 @@ import {
   resolverEntitlementsOrganizacao,
   resolverEstadoAcessoOrganizacao,
 } from "@/lib/entitlements";
-import { reaisDeCentavos } from "@/lib/plan-schema";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-} from "@/components/ui/card";
-import { ESTADOS_ASSINATURA } from "@/lib/assinatura";
-import { AlterarPlanoForm } from "./AlterarPlanoForm";
-import { EstenderTrialForm } from "./EstenderTrialForm";
-import { CobrancaForm } from "./CobrancaForm";
-import { OverridesForm } from "./OverridesForm";
-import { DeletarOrganizationForm } from "./DeletarOrganizationForm";
-import { ReenviarConviteForm } from "./ReenviarConviteForm";
-import { AdicionarDominioForm } from "./AdicionarDominioForm";
-import { DominioLinha } from "./DominioLinha";
-import { EmailDomainSection } from "./EmailDomainSection";
-import { suspenderOrganization, ativarOrganization } from "./actions";
+import { Button } from "@/components/ui/button";
 import { resolverOnboarding } from "@/lib/platform/onboarding";
+import { buscarRelatorioFaturas } from "@/lib/billing/dashboard-financeiro";
+import { suspenderOrganization, ativarOrganization } from "./actions";
+import { DeletarOrganizationForm } from "./DeletarOrganizationForm";
+import { TabsNav, abaValida } from "./TabsNav";
+import { VisaoGeralTab } from "./tabs/VisaoGeralTab";
+import { DadosCadastraisTab } from "./tabs/DadosCadastraisTab";
+import { FinanceiroTab } from "./tabs/FinanceiroTab";
+import { UtilizacaoTab } from "./tabs/UtilizacaoTab";
+import { ModulosTab } from "./tabs/ModulosTab";
+import { UsuariosTab } from "./tabs/UsuariosTab";
+import { DominiosTab } from "./tabs/DominiosTab";
+import { IntegracoesTab } from "./tabs/IntegracoesTab";
+import { AuditoriaTab } from "./tabs/AuditoriaTab";
 
-function LinhaUso({
-  label,
-  total,
-  limite,
-}: {
-  label: string;
-  total: number;
-  limite: number | null;
-}) {
-  return (
-    <div className="flex items-center justify-between text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium">
-        {total} / {limite === null ? "ilimitado" : limite}
-      </span>
-    </div>
-  );
-}
-
-function formatarData(data: Date | null): string {
-  return data ? data.toLocaleDateString("pt-BR") : "—";
-}
-
+// Fase 151.2 — reestrutura a ficha individual em abas, preservando
+// 1:1 todas as consultas e componentes já existentes (AlterarPlanoForm,
+// CobrancaForm, OverridesForm, DominioLinha, EmailDomainSection,
+// ReenviarConviteForm, AdicionarDominioForm, DeletarOrganizationForm,
+// resolverOnboarding, resolverEntitlementsOrganizacao,
+// resolverEstadoAcessoOrganizacao) — nenhuma regra de negócio nova,
+// nenhuma migration. Cada aba só RENDERIZA uma fatia dos mesmos dados
+// que esta página já buscava antes da Fase 151.2.
 export default async function OrganizationDetailsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
   await requirePlatformOperator();
   const { id } = await params;
+  const { tab } = await searchParams;
+  const aba = abaValida(tab);
 
   // Busca a Organization ANTES do resto — resolverEntitlementsOrganizacao/
   // resolverEstadoAcessoOrganizacao usam findUniqueOrThrow internamente
@@ -83,6 +65,7 @@ export default async function OrganizationDetailsPage({
         include: { user: true },
         orderBy: { createdAt: "asc" },
       },
+      settings: true,
     },
   });
   if (!organization) notFound();
@@ -103,6 +86,8 @@ export default async function OrganizationDetailsPage({
     dominios,
     emailDomain,
     onboarding,
+    integracoes,
+    auditLogs,
   ] = await Promise.all([
     prisma.property.count({
       where: { organizationId: id, status: { in: ["DRAFT", "AVAILABLE", "RESERVED"] } },
@@ -115,6 +100,28 @@ export default async function OrganizationDetailsPage({
     prisma.organizationDomain.findMany({ where: { organizationId: id }, orderBy: { createdAt: "asc" } }),
     prisma.organizationEmailDomain.findUnique({ where: { organizationId: id } }),
     resolverOnboarding(id),
+    prisma.organizationIntegration.findMany({
+      where: { organizationId: id },
+      // feedTokenHash nunca selecionado — Platform Admin não precisa (e
+      // não deve) ver nem o hash da credencial do feed.
+      select: {
+        id: true,
+        provider: true,
+        enabled: true,
+        autoPublish: true,
+        creci: true,
+        contactName: true,
+        contactEmail: true,
+        contactPhone: true,
+      },
+      orderBy: { provider: "asc" },
+    }),
+    prisma.platformAuditLog.findMany({
+      where: { organizationId: id },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      include: { platformOperator: { select: { name: true } } },
+    }),
   ]);
 
   // Assinatura mais recente da organização, de QUALQUER status — antes
@@ -127,11 +134,12 @@ export default async function OrganizationDetailsPage({
     orderBy: { createdAt: "desc" },
   });
 
-  const agora = new Date();
-  const diasRestantesTrial =
-    organization.plan.isTrial && assinaturaAtual?.currentPeriodEnd != null
-      ? Math.ceil((assinaturaAtual.currentPeriodEnd.getTime() - agora.getTime()) / (24 * 60 * 60 * 1000))
-      : null;
+  // Fase 151.2 (Financeiro) — reaproveita a camada de leitura da Central
+  // Financeira (Fase 150), nunca um segundo motor de cobrança. Para uma
+  // organização Demo, isto retorna vazio de propósito (mesma regra fixa
+  // de nunca misturar Demo em dados financeiros) — não é bug, é exibido
+  // como tal na aba.
+  const faturas = await buscarRelatorioFaturas({ organizationId: id });
 
   type Feature = "PROPERTIES" | "PHOTOS_PER_PROPERTY" | "USERS" | "CRM_CLIENTS";
   const FEATURES: Feature[] = [FEATURE_PROPERTIES, FEATURE_PHOTOS_PER_PROPERTY, FEATURE_USERS, FEATURE_CRM_CLIENTS];
@@ -148,11 +156,18 @@ export default async function OrganizationDetailsPage({
     (membro) => membro.role === "OWNER" && membro.status === "INVITED"
   );
 
+  const agora = new Date();
+  const diasRestantesTrial =
+    organization.plan.isTrial && assinaturaAtual?.currentPeriodEnd != null
+      ? Math.ceil((assinaturaAtual.currentPeriodEnd.getTime() - agora.getTime()) / (24 * 60 * 60 * 1000))
+      : null;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
         <div className="flex items-center gap-3 flex-wrap">
           <h1 className="text-2xl font-semibold">{organization.name}</h1>
+          {organization.isDemo && <Badge variant="secondary">Demo</Badge>}
           {organization.active ? (
             <Badge className="bg-green-600 text-white">Ativa</Badge>
           ) : (
@@ -189,308 +204,65 @@ export default async function OrganizationDetailsPage({
           )}
         </div>
         <p className="text-sm text-muted-foreground mt-1">
-          {organization.slug} · criada em{" "}
-          {organization.createdAt.toLocaleDateString("pt-BR")}
+          {organization.slug} · criada em {organization.createdAt.toLocaleDateString("pt-BR")}
         </p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            Onboarding
-            {onboarding.publicationStatus === "PRONTO" ? (
-              <Badge className="ml-2 bg-green-600 text-white">Pronta para publicação</Badge>
-            ) : (
-              <Badge variant="secondary" className="ml-2">
-                {onboarding.publicationStatus.replace("PENDENTE_", "Pendente: ").toLowerCase()}
-              </Badge>
-            )}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-sm">
-            {onboarding.itens.map((item) => (
-              <li key={item.chave} className="flex items-center gap-2">
-                <span
-                  className={
-                    item.status === "CONCLUIDO"
-                      ? "text-green-600"
-                      : item.status === "EM_ANDAMENTO"
-                        ? "text-amber-600"
-                        : "text-muted-foreground"
-                  }
-                >
-                  {item.status === "CONCLUIDO" ? "✓" : item.status === "EM_ANDAMENTO" ? "…" : "○"}
-                </span>
-                <span className={item.status === "PENDENTE" ? "text-muted-foreground" : ""}>{item.label}</span>
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
+      <TabsNav organizationId={organization.id} abaAtual={aba} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Plano</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <AlterarPlanoForm
-            organizationId={organization.id}
-            planoAtualId={organization.planId}
-            planos={planos}
-          />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm pt-2 border-t">
-            <div>
-              <span className="text-muted-foreground">Preço padrão do plano: </span>
-              <span className="font-medium">
-                {entitlements.priceMonthlyCentsPadrao != null
-                  ? `R$ ${reaisDeCentavos(entitlements.priceMonthlyCentsPadrao)}`
-                  : "—"}
-              </span>
-            </div>
-            <div>
-              <span className="text-muted-foreground">Preço efetivo: </span>
-              <span className="font-medium">
-                {entitlements.priceMonthlyCentsEfetivo != null
-                  ? `R$ ${reaisDeCentavos(entitlements.priceMonthlyCentsEfetivo)}`
-                  : "—"}
-                {organization.priceMonthlyCentsOverride != null && " (override)"}
-              </span>
-            </div>
-          </div>
-
-          {organization.plan.isTrial && (
-            <div className="space-y-2 pt-2 border-t">
-              <p className="text-sm">
-                <span className="text-muted-foreground">Trial: </span>
-                {estadoAcesso.bloqueado && estadoAcesso.motivo === "TRIAL_EXPIRADO" ? (
-                  <span className="text-destructive font-medium">expirado</span>
-                ) : (
-                  <span className="font-medium">
-                    ativo{diasRestantesTrial != null && ` — ${diasRestantesTrial} dia${diasRestantesTrial === 1 ? "" : "s"} restante${diasRestantesTrial === 1 ? "" : "s"}`}
-                  </span>
-                )}
-                {assinaturaAtual && (
-                  <span className="text-muted-foreground">
-                    {" "}
-                    ({formatarData(assinaturaAtual.currentPeriodStart)} até{" "}
-                    {formatarData(assinaturaAtual.currentPeriodEnd)})
-                  </span>
-                )}
-              </p>
-              <EstenderTrialForm organizationId={organization.id} />
-            </div>
-          )}
-
-          <div className="space-y-1.5 pt-2 border-t">
-            <LinhaUso label="Usuários ativos" total={activeMembersCount} limite={entitlements.limites.USERS} />
-            <LinhaUso label="Imóveis ativos" total={propertiesCount} limite={entitlements.limites.PROPERTIES} />
-            <LinhaUso label="Clientes CRM" total={personCount} limite={entitlements.limites.CRM_CLIENTS} />
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Fotos por imóvel</span>
-              <span className="font-medium">
-                até {entitlements.limites.PHOTOS_PER_PROPERTY === null ? "ilimitado" : entitlements.limites.PHOTOS_PER_PROPERTY}
-              </span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-2">
-          <CardTitle className="text-base">
-            Cobrança
-            {assinaturaAtual && (
-              <Badge
-                variant={assinaturaAtual.status === "ACTIVE" ? "default" : "secondary"}
-                className="ml-2"
-              >
-                {ESTADOS_ASSINATURA[assinaturaAtual.status].rotulo}
-              </Badge>
-            )}
-          </CardTitle>
-          <Link
-            href={`/platform/audit?search=${organization.id}`}
-            className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
-          >
-            Ver histórico
-          </Link>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-xs text-muted-foreground">
-            Registro manual — não há gateway de pagamento integrado (ver src/lib/billing/provider.ts). Estas datas e
-            este status não cobram nem renovam nada sozinhos: é o Super Admin que atualiza aqui conforme o pagamento
-            real acontece fora do produto.
-          </p>
-          <CobrancaForm
-            organizationId={organization.id}
-            statusAtual={assinaturaAtual?.status ?? (organization.plan.isTrial ? "TRIALING" : "ACTIVE")}
-            dataInicioISO={
-              assinaturaAtual?.currentPeriodStart?.toISOString() ?? organization.createdAt.toISOString()
-            }
-            dataProximaCobrancaISO={assinaturaAtual?.currentPeriodEnd?.toISOString() ?? null}
-            cancelarAoFimDoPeriodo={assinaturaAtual?.cancelAtPeriodEnd ?? false}
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-2">
-          <CardTitle className="text-base">Overrides comerciais</CardTitle>
-          <Link
-            href={`/platform/audit?search=${organization.id}`}
-            className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
-          >
-            Ver histórico
-          </Link>
-        </CardHeader>
-        <CardContent>
-          <OverridesForm
-            organizationId={organization.id}
-            precoOverrideAtualReais={reaisDeCentavos(organization.priceMonthlyCentsOverride)}
-            overridesAtuais={overridesAtuais}
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Módulos habilitados</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap gap-2">
-            {organization.plan.planModules.map((pm) => (
-              <Badge
-                key={pm.id}
-                variant={pm.enabled ? "default" : "secondary"}
-                className={pm.enabled ? "" : "text-muted-foreground"}
-              >
-                {pm.module.name}
-              </Badge>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Domínios</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-xs text-muted-foreground mb-2">
-            Nenhum DNS/DigitalOcean/Cloudflare é alterado automaticamente aqui — cadastro é só o registro no
-            syntaks. Aponte um CNAME de <span className="font-mono">www</span> para{" "}
-            <span className="font-mono">{process.env.CUSTOM_DOMAIN_CNAME_TARGET ?? "(configurar CUSTOM_DOMAIN_CNAME_TARGET)"}</span>
-            , confirme o DNS, cadastre o domínio manualmente na DigitalOcean, aguarde o certificado, e só então marque
-            o status como VERIFIED/ACTIVE aqui.
-          </p>
-          {dominios.length > 0 ? (
-            <div className="divide-y">
-              {dominios.map((dominio) => (
-                <DominioLinha
-                  key={dominio.id}
-                  id={dominio.id}
-                  hostname={dominio.hostname}
-                  type={dominio.type}
-                  status={dominio.status}
-                  verifiedAt={dominio.verifiedAt?.toISOString() ?? null}
-                />
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">Nenhum domínio cadastrado.</p>
-          )}
-          <AdicionarDominioForm organizationId={organization.id} />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">E-mail transacional</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-xs text-muted-foreground mb-3">
-            Remetente das notificações automáticas (contato, convites) — nunca uma caixa de e-mail hospedada pelo
-            syntaks. Configure SPF/DKIM/DMARC no domínio conforme a configuração real do Resend antes de marcar como
-            verificado.
-          </p>
-          <EmailDomainSection
-            organizationId={organization.id}
-            emailDomain={
-              emailDomain
-                ? {
-                    domain: emailDomain.domain,
-                    fromName: emailDomain.fromName,
-                    fromAddress: emailDomain.fromAddress,
-                    status: emailDomain.status,
-                    verifiedAt: emailDomain.verifiedAt?.toISOString() ?? null,
-                  }
-                : null
-            }
-          />
-        </CardContent>
-      </Card>
-
-      {convitePendente && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Convite pendente</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground mb-2">
-              {convitePendente.user.name} ainda não ativou a conta. Reenvie o
-              convite para o e-mail atual ou corrija o endereço abaixo.
-            </p>
-            <ReenviarConviteForm
-              organizationId={organization.id}
-              emailAtual={convitePendente.user.email}
-            />
-          </CardContent>
-        </Card>
+      {aba === "visao-geral" && (
+        <VisaoGeralTab
+          organization={organization}
+          entitlements={entitlements}
+          estadoAcesso={estadoAcesso}
+          assinaturaAtual={assinaturaAtual}
+          onboarding={onboarding}
+          diasRestantesTrial={diasRestantesTrial}
+          temDominioPendente={dominios.some((d) => d.status === "PENDING")}
+        />
       )}
+      {aba === "dados-cadastrais" && <DadosCadastraisTab organization={organization} />}
+      {aba === "financeiro" && (
+        <FinanceiroTab
+          organizationId={organization.id}
+          planoAtualId={organization.planId}
+          planos={planos}
+          entitlements={entitlements}
+          isDemo={organization.isDemo}
+          assinaturaAtual={assinaturaAtual}
+          organizationCreatedAtISO={organization.createdAt.toISOString()}
+          planoIsTrial={organization.plan.isTrial}
+          diasRestantesTrial={diasRestantesTrial}
+          estadoAcesso={estadoAcesso}
+          faturas={faturas}
+          overridesAtuais={overridesAtuais}
+          precoOverrideAtualCents={organization.priceMonthlyCentsOverride}
+        />
+      )}
+      {aba === "utilizacao" && (
+        <UtilizacaoTab
+          entitlements={entitlements}
+          activeMembersCount={activeMembersCount}
+          propertiesCount={propertiesCount}
+          personCount={personCount}
+        />
+      )}
+      {aba === "modulos" && <ModulosTab organization={organization} />}
+      {aba === "usuarios" && (
+        <UsuariosTab organization={organization} convitePendente={convitePendente} />
+      )}
+      {aba === "dominios" && (
+        <DominiosTab organizationId={organization.id} dominios={dominios} emailDomain={emailDomain} />
+      )}
+      {aba === "integracoes" && <IntegracoesTab integracoes={integracoes} />}
+      {aba === "auditoria" && <AuditoriaTab organizationId={organization.id} logs={auditLogs} />}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Membros ({organization.members.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="divide-y">
-            {organization.members.map((membro) => (
-              <div
-                key={membro.id}
-                className="flex items-center justify-between py-2 text-sm"
-              >
-                <div>
-                  <p className="font-medium">{membro.user.name}</p>
-                  <p className="text-muted-foreground">{membro.user.email}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary">{membro.role}</Badge>
-                  <Badge
-                    variant={membro.status === "ACTIVE" ? "default" : "secondary"}
-                  >
-                    {membro.status}
-                  </Badge>
-                </div>
-              </div>
-            ))}
-            {organization.members.length === 0 && (
-              <p className="text-sm text-muted-foreground py-2">
-                Nenhum membro ainda.
-              </p>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card className="border-destructive">
-        <CardHeader>
-          <CardTitle className="text-base text-destructive">Zona de risco</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <DeletarOrganizationForm organizationId={organization.id} slug={organization.slug} />
-        </CardContent>
-      </Card>
+      {/* Sempre visível, independente da aba — ação destrutiva não deve
+          ficar escondida atrás de um clique a mais do que já exige. */}
+      <div className="rounded-md border border-destructive p-4">
+        <h2 className="mb-3 text-sm font-medium text-destructive">Zona de risco</h2>
+        <DeletarOrganizationForm organizationId={organization.id} slug={organization.slug} />
+      </div>
     </div>
   );
 }
