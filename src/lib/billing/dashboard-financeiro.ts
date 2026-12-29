@@ -37,7 +37,10 @@ import type { SubscriptionStatus, InvoiceStatus } from "@/generated/prisma/clien
 // indistinguíveis e as duas dizem a mesma coisa pro usuário: "nenhum
 // cancelamento registrado neste mês".
 
-const FILTRO_ORGANIZACAO_REAL = { isDemo: false, active: true } as const;
+// Exportado (Fase 152) pra Central de Planos reaproveitar a MESMA regra
+// de exclusão de Demo, em vez de redefinir um filtro equivalente só pra
+// não importar daqui.
+export const FILTRO_ORGANIZACAO_REAL = { isDemo: false, active: true } as const;
 
 export type IndicadoresFinanceiros = {
   mrrCents: number;
