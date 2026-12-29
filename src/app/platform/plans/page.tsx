@@ -7,24 +7,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { reaisDeCentavos } from "@/lib/plan-schema";
 import { buscarIndicadoresPlanos, buscarPlanosComMetricas } from "@/lib/platform/plans-dashboard";
+import { ordenarPlanos } from "@/lib/platform/planos-ordem";
 import { IndicadoresPlanos } from "./IndicadoresPlanos";
-
-// Fase P.9: ordem comercial explícita — nunca ordem incidental do banco
-// (nome/code alfabético colocaria PREMIUM antes de PRO/STARTER). Um
-// código fora desta lista (nunca deveria acontecer, mas defensivo) vai
-// pro fim, ordenado por code entre si.
-const ORDEM_PLANOS = ["STARTER", "BASICO", "PRO", "PREMIUM"];
-
-function ordenarPlanos<T extends { code: string }>(planos: readonly T[]): T[] {
-  return [...planos].sort((a, b) => {
-    const posA = ORDEM_PLANOS.indexOf(a.code);
-    const posB = ORDEM_PLANOS.indexOf(b.code);
-    if (posA === -1 && posB === -1) return a.code < b.code ? -1 : a.code > b.code ? 1 : 0;
-    if (posA === -1) return 1;
-    if (posB === -1) return -1;
-    return posA - posB;
-  });
-}
 
 // Fase 152.1 — acento de cor por plano (só visual, nenhuma regra de
 // negócio depende disso) na mesma ordem comercial de ORDEM_PLANOS.
@@ -54,9 +38,14 @@ export default async function PlatformPlansPage() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-semibold">Planos</h1>
-        <Link href="/platform/plans/nova" className={cn(buttonVariants({ size: "sm" }))}>
-          Criar plano
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/platform/plans/comparar" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            Comparar planos
+          </Link>
+          <Link href="/platform/plans/nova" className={cn(buttonVariants({ size: "sm" }))}>
+            Criar plano
+          </Link>
+        </div>
       </div>
 
       <IndicadoresPlanos dados={indicadores} />
