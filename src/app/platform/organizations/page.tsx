@@ -15,6 +15,12 @@ import { IndicadoresOrganizacoes } from "./IndicadoresOrganizacoes";
 import { VisualizacaoToggle } from "./VisualizacaoToggle";
 import { CardsOrganizacoes } from "./CardsOrganizacoes";
 import { buscarIndicadoresOrganizacoes } from "@/lib/platform/organizations-dashboard";
+import {
+  limiteEfetivoDoCatalogo,
+  FEATURE_PROPERTIES,
+  FEATURE_USERS,
+} from "@/lib/entitlements";
+import { corUtilizacaoLimiteMaisCritico } from "@/lib/platform/utilizacao-plano";
 import type { Prisma } from "@/generated/prisma/client";
 
 type SearchParams = {
@@ -91,7 +97,8 @@ export default async function PlatformOrganizationsPage({
         active: true,
         isDemo: true,
         createdAt: true,
-        plan: { select: { name: true } },
+        plan: { select: { name: true, planLimits: true } },
+        limitOverrides: true,
         _count: { select: { members: true, properties: true } },
         // Mais recente por createdAt — organização pode ter histórico de
         // assinaturas (ex: trial→ativa), só a situação atual importa aqui.
@@ -104,25 +111,40 @@ export default async function PlatformOrganizationsPage({
     buscarIndicadoresOrganizacoes(),
   ]);
 
-  const linhas: OrganizationRow[] = organizations.map((org) => ({
-    id: org.id,
-    name: org.name,
-    slug: org.slug,
-    planName: org.plan.name,
-    active: org.active,
-    isDemo: org.isDemo,
-    subscriptionStatusLabel: org.subscriptions[0]
-      ? (RÓTULO_STATUS_ASSINATURA[org.subscriptions[0].status] ?? org.subscriptions[0].status)
-      : null,
-    membersCount: org._count.members,
-    propertiesCount: org._count.properties,
-    temDominioPendente: org.domains.length > 0,
-    createdAt: org.createdAt.toISOString(),
-    // resolverBasePath/getSiteUrl calculados aqui (server) e não em
-    // columns.tsx ("use client") — PUBLIC_ORG_SLUG não tem prefixo
-    // NEXT_PUBLIC_, não estaria disponível no bundle do client.
-    siteUrl: getSiteUrl(resolverBasePath(org.slug) || "/"),
-  }));
+  // Fase 151.3 — "perto do limite" calculado SÓ com dados já carregados
+  // na mesma consulta paginada acima (_count, plan.planLimits,
+  // limitOverrides) — nenhuma query extra por organização. Reaproveita
+  // limiteEfetivoDoCatalogo (entitlements.ts) pra nunca duplicar a
+  // semântica de override vs. herança do plano.
+  const linhas: OrganizationRow[] = organizations.map((org) => {
+    const limiteProperties = limiteEfetivoDoCatalogo(org.limitOverrides, org.plan.planLimits, FEATURE_PROPERTIES);
+    const limiteUsers = limiteEfetivoDoCatalogo(org.limitOverrides, org.plan.planLimits, FEATURE_USERS);
+    const corLimite = corUtilizacaoLimiteMaisCritico([
+      { total: org._count.properties, limite: limiteProperties },
+      { total: org._count.members, limite: limiteUsers },
+    ]);
+
+    return {
+      id: org.id,
+      name: org.name,
+      slug: org.slug,
+      planName: org.plan.name,
+      active: org.active,
+      isDemo: org.isDemo,
+      subscriptionStatusLabel: org.subscriptions[0]
+        ? (RÓTULO_STATUS_ASSINATURA[org.subscriptions[0].status] ?? org.subscriptions[0].status)
+        : null,
+      membersCount: org._count.members,
+      propertiesCount: org._count.properties,
+      temDominioPendente: org.domains.length > 0,
+      corUtilizacaoLimite: corLimite,
+      createdAt: org.createdAt.toISOString(),
+      // resolverBasePath/getSiteUrl calculados aqui (server) e não em
+      // columns.tsx ("use client") — PUBLIC_ORG_SLUG não tem prefixo
+      // NEXT_PUBLIC_, não estaria disponível no bundle do client.
+      siteUrl: getSiteUrl(resolverBasePath(org.slug) || "/"),
+    };
+  });
 
   return (
     <div>

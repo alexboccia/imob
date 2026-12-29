@@ -1,23 +1,14 @@
+import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { BarraUtilizacao } from "@/components/admin/platform/BarraUtilizacao";
 import type { resolverEntitlementsOrganizacao } from "@/lib/entitlements";
 
-function LinhaUso({ label, total, limite }: { label: string; total: number; limite: number | null }) {
-  return (
-    <div className="flex items-center justify-between text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium">
-        {total} / {limite === null ? "ilimitado" : limite}
-      </span>
-    </div>
-  );
-}
-
-// Fase 151.2 — Utilização: mesmas 4 métricas já existentes na ficha
-// antiga (usuários, imóveis, clientes CRM, fotos por imóvel), agora em
-// aba própria. Barras de progresso coloridas (verde/amarelo/laranja/
-// vermelho) pedidas no brief são escopo da Fase 151.3 — aqui mantém a
-// exibição numérica já homologada, sem inventar um segundo cálculo de
-// limite paralelo a resolverEntitlementsOrganizacao.
+// Fase 151.3 — barras de progresso com os limiares verde/amarelo/
+// laranja/vermelho pedidas no brief, sobre os MESMOS limites já
+// resolvidos por resolverEntitlementsOrganizacao (nenhum segundo
+// cálculo de limite paralelo). Fotos por imóvel continua sem barra: é
+// um teto por UPLOAD, não um total acumulado contra um limite — não
+// existe "percentual utilizado" com sentido pra essa feature.
 export function UtilizacaoTab({
   entitlements,
   activeMembersCount,
@@ -30,24 +21,45 @@ export function UtilizacaoTab({
   personCount: number;
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Utilização dos limites do plano</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-1.5">
-        <LinhaUso label="Usuários ativos" total={activeMembersCount} limite={entitlements.limites.USERS} />
-        <LinhaUso label="Imóveis ativos" total={propertiesCount} limite={entitlements.limites.PROPERTIES} />
-        <LinhaUso label="Clientes CRM" total={personCount} limite={entitlements.limites.CRM_CLIENTS} />
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">Fotos por imóvel</span>
-          <span className="font-medium">
-            até{" "}
-            {entitlements.limites.PHOTOS_PER_PROPERTY === null
-              ? "ilimitado"
-              : entitlements.limites.PHOTOS_PER_PROPERTY}
-          </span>
-        </div>
-      </CardContent>
-    </Card>
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Utilização dos limites do plano</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <BarraUtilizacao label="Usuários ativos" total={activeMembersCount} limite={entitlements.limites.USERS} />
+          <BarraUtilizacao label="Imóveis ativos" total={propertiesCount} limite={entitlements.limites.PROPERTIES} />
+          <BarraUtilizacao label="Clientes CRM" total={personCount} limite={entitlements.limites.CRM_CLIENTS} />
+          <div className="flex items-center justify-between text-sm pt-2 border-t">
+            <span className="text-muted-foreground">Fotos por imóvel (teto por upload, não acumulado)</span>
+            <span className="font-medium">
+              até{" "}
+              {entitlements.limites.PHOTOS_PER_PROPERTY === null
+                ? "ilimitado"
+                : entitlements.limites.PHOTOS_PER_PROPERTY}
+            </span>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Armazenamento</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">Uso de armazenamento (Cloudflare R2)</span>
+            <Badge variant="secondary">Indisponível</Badge>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Não existe hoje uma métrica confiável de bytes usados por organização (Media não guarda tamanho de
+            arquivo) — varrer o R2 inteiro a cada abertura desta página teria custo alto e seria refeito em toda
+            visita. Mostrar um valor estimado aqui seria inventar uma medição que não existe; por isso o indicador
+            fica explicitamente &ldquo;indisponível&rdquo; até existir uma contabilização eficiente (ex: gravar o
+            tamanho no upload) — ver pendências na documentação técnica.
+          </p>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

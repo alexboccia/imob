@@ -16,8 +16,23 @@ export type OrganizationRow = {
   membersCount: number;
   propertiesCount: number;
   temDominioPendente: boolean;
+  corUtilizacaoLimite: "verde" | "amarelo" | "laranja" | "vermelho" | null;
   createdAt: string;
   siteUrl: string;
+};
+
+export const RÓTULO_COR_LIMITE: Record<NonNullable<OrganizationRow["corUtilizacaoLimite"]>, string> = {
+  verde: "Perto do limite",
+  amarelo: "Perto do limite",
+  laranja: "Quase no limite",
+  vermelho: "No limite ou acima",
+};
+
+export const VARIANTE_COR_LIMITE: Record<NonNullable<OrganizationRow["corUtilizacaoLimite"]>, string> = {
+  verde: "bg-green-600 text-white",
+  amarelo: "bg-amber-500 text-white",
+  laranja: "bg-orange-500 text-white",
+  vermelho: "bg-red-600 text-white",
 };
 
 export const organizationColumns: DataTableColumn<OrganizationRow>[] = [
@@ -96,6 +111,18 @@ export const organizationColumns: DataTableColumn<OrganizationRow>[] = [
         Ver
       </a>
     ),
+  },
+  {
+    accessorKey: "corUtilizacaoLimite",
+    header: "Limite do plano",
+    cell: ({ row }) =>
+      row.original.corUtilizacaoLimite ? (
+        <Badge className={VARIANTE_COR_LIMITE[row.original.corUtilizacaoLimite]}>
+          {RÓTULO_COR_LIMITE[row.original.corUtilizacaoLimite]}
+        </Badge>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
   },
   {
     accessorKey: "temDominioPendente",

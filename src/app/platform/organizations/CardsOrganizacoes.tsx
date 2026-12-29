@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ExternalLink, Globe, Users, Home } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import type { OrganizationRow } from "./columns";
+import { RÓTULO_COR_LIMITE, VARIANTE_COR_LIMITE, type OrganizationRow } from "./columns";
 
 // Fase 151.1 — segunda modalidade de visualização pedida no brief
 // ("Tabela administrativa" + "Cards de organizações"). Mesmos dados da
@@ -54,6 +54,11 @@ export function CardsOrganizacoes({ linhas }: { linhas: OrganizationRow[] }) {
                 </span>
               )}
             </div>
+            {linha.corUtilizacaoLimite && (
+              <Badge className={VARIANTE_COR_LIMITE[linha.corUtilizacaoLimite]}>
+                {RÓTULO_COR_LIMITE[linha.corUtilizacaoLimite]}
+              </Badge>
+            )}
             <a
               href={linha.siteUrl}
               target="_blank"
