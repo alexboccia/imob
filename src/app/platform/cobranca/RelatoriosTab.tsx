@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { buscarRelatorioFaturas } from "@/lib/billing/dashboard-financeiro";
 import { reaisDeCentavos } from "@/lib/plan-schema";
+import { formatarDataCalendario } from "@/lib/mes-cobranca";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -14,9 +15,6 @@ const LABEL_STATUS: Record<InvoiceStatus, string> = {
   UNCOLLECTIBLE: "Incobrável",
 };
 
-function formatarData(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—";
-}
 
 export async function RelatoriosTab({
   filtros,
@@ -179,8 +177,8 @@ export async function RelatoriosTab({
                       </Badge>
                     </td>
                     <td className="py-2 pr-3">R$ {reaisDeCentavos(linha.amountCents)}</td>
-                    <td className="py-2 pr-3">{formatarData(linha.dueDateISO)}</td>
-                    <td className="py-2 pr-3">{formatarData(linha.paidAtISO)}</td>
+                    <td className="py-2 pr-3">{formatarDataCalendario(linha.dueDateISO)}</td>
+                    <td className="py-2 pr-3">{formatarDataCalendario(linha.paidAtISO)}</td>
                   </tr>
                 ))}
               </tbody>

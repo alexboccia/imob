@@ -1,13 +1,10 @@
 import Link from "next/link";
 import { buscarFaturasVencidas } from "@/lib/billing/dashboard-financeiro";
 import { reaisDeCentavos } from "@/lib/plan-schema";
+import { formatarDataCalendario } from "@/lib/mes-cobranca";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { MarcarPagaForm, AnularFaturaForm } from "./FaturaAcoesForm";
-
-function formatarData(iso: string): string {
-  return new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
-}
 
 export async function InadimplenciaTab() {
   const faturasVencidas = await buscarFaturasVencidas();
@@ -50,7 +47,7 @@ export async function InadimplenciaTab() {
                         {f.organizationName}
                       </Link>
                     </td>
-                    <td className="py-2 pr-3">{formatarData(f.dueDateISO)}</td>
+                    <td className="py-2 pr-3">{formatarDataCalendario(f.dueDateISO)}</td>
                     <td className="py-2 pr-3">
                       <Badge variant={f.diasEmAtraso > 30 ? "destructive" : "secondary"}>{f.diasEmAtraso} dia(s)</Badge>
                     </td>

@@ -3,14 +3,18 @@ import { auth, signOut, requirePlatformOperator } from "@/lib/platform/auth";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 
+// Fase 150.1: textos do menu padronizados em português — "Dashboard",
+// "Organizations", "Plans", "Operators" e "Audit" eram resquícios em
+// inglês do início do Platform Admin, sem nenhum motivo técnico pra
+// continuarem assim (a rota em si não muda, só o rótulo exibido).
 const NAV_LINKS = [
-  { href: "/platform", label: "Dashboard" },
-  { href: "/platform/organizations", label: "Organizations" },
+  { href: "/platform", label: "Painel" },
+  { href: "/platform/organizations", label: "Organizações" },
   { href: "/platform/cobranca", label: "Central Financeira" },
-  { href: "/platform/plans", label: "Plans" },
-  { href: "/platform/operators", label: "Operators" },
+  { href: "/platform/plans", label: "Planos" },
+  { href: "/platform/operators", label: "Operadores" },
   { href: "/platform/configuracoes", label: "Configurações" },
-  { href: "/platform/audit", label: "Audit" },
+  { href: "/platform/audit", label: "Auditoria" },
   { href: "/platform/storage-cleanup", label: "Limpeza de storage" },
 ];
 

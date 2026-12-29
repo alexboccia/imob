@@ -3,12 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { precoEfetivoCents } from "@/lib/entitlements";
 import { reaisDeCentavos } from "@/lib/plan-schema";
 import { ESTADOS_ASSINATURA } from "@/lib/assinatura";
+import { formatarDataCalendario } from "@/lib/mes-cobranca";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-
-function formatarData(data: Date | null): string {
-  return data ? data.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—";
-}
 
 export async function AssinaturasTab() {
   // Organization não é tenant-scoped — consulta direto via `prisma`.
@@ -77,8 +74,8 @@ export async function AssinaturasTab() {
                     )}
                   </td>
                   <td className="py-2 pr-3">{valorMensal != null ? `R$ ${reaisDeCentavos(valorMensal)}` : "—"}</td>
-                  <td className="py-2 pr-3">{formatarData(assinatura?.currentPeriodStart ?? null)}</td>
-                  <td className="py-2 pr-3">{formatarData(assinatura?.currentPeriodEnd ?? null)}</td>
+                  <td className="py-2 pr-3">{formatarDataCalendario(assinatura?.currentPeriodStart ?? null)}</td>
+                  <td className="py-2 pr-3">{formatarDataCalendario(assinatura?.currentPeriodEnd ?? null)}</td>
                 </tr>
               );
             })}

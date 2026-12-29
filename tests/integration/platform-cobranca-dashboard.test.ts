@@ -206,4 +206,28 @@ describe("Central Financeira — exclusão de organizações Demo da receita rea
     });
     expect(cancelado).not.toBeNull();
   });
+
+  // Fase 150.1 — regressão de ponta a ponta do bug real relatado: a
+  // próxima cobrança digitada como 24/01/2027 no formulário de Cobrança
+  // (atualizarCobranca) precisa sair exatamente como 24/01/2027 na
+  // Central Financeira, nunca 23/01/2027.
+  test("DG) data digitada como 24/01/2027 em atualizarCobranca é lida de volta como 24/01/2027, nunca 23/01", async () => {
+    const operador = await autenticarComoOperador();
+    operadorId = operador.id;
+    cenarioReal = await criarCenario({ isTrial: false, priceMonthlyCents: 20000 });
+
+    await atualizarCobranca(
+      cenarioReal.organization.id,
+      ESTADO_INICIAL_ACAO,
+      formData({ status: "ACTIVE", dataInicio: "2026-01-01", dataProximaCobranca: "2027-01-24" })
+    );
+
+    const assinatura = await prismaPlatform.subscription.findFirstOrThrow({
+      where: { organizationId: cenarioReal.organization.id },
+    });
+    expect(assinatura.currentPeriodEnd!.toISOString()).toBe("2027-01-24T00:00:00.000Z");
+
+    const { formatarDataCalendario } = await import("@/lib/mes-cobranca");
+    expect(formatarDataCalendario(assinatura.currentPeriodEnd)).toBe("24/01/2027");
+  });
 });

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requirePlatformOperator } from "@/lib/platform/auth";
 import { buscarRelatorioFaturas } from "@/lib/billing/dashboard-financeiro";
 import { reaisDeCentavos } from "@/lib/plan-schema";
+import { formatarDataCalendario } from "@/lib/mes-cobranca";
 import type { InvoiceStatus } from "@/generated/prisma/client";
 
 const LABEL_STATUS: Record<InvoiceStatus, string> = {
@@ -45,8 +46,8 @@ export async function GET(request: Request) {
       linha.planoNome,
       LABEL_STATUS[linha.status],
       reaisDeCentavos(linha.amountCents),
-      linha.dueDateISO ? new Date(linha.dueDateISO).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "",
-      linha.paidAtISO ? new Date(linha.paidAtISO).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "",
+      formatarDataCalendario(linha.dueDateISO) === "—" ? "" : formatarDataCalendario(linha.dueDateISO),
+      formatarDataCalendario(linha.paidAtISO) === "—" ? "" : formatarDataCalendario(linha.paidAtISO),
     ]
       .map(celulaCsv)
       .join(";")

@@ -45,3 +45,31 @@ export function rotuloMes(mes: string): string {
   const { inicio } = intervaloDoMes(mes);
   return inicio.toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
 }
+
+// Fase 150.1 — causa raiz de uma divergência real de um dia (24/01/2027
+// virou 23/01/2027 na Central Financeira): currentPeriodEnd/currentPeriodStart/
+// dueDate nascem de <input type="date"> ("2027-01-24"), que o browser e o
+// `new Date(...)` sempre interpretam como meia-noite UTC daquele dia —
+// é um RÓTULO DE CALENDÁRIO (a pessoa digitou um dia, não um instante),
+// nunca um instante que precise respeitar o fuso da organização. Formatar
+// esse valor com timeZone: "America/Sao_Paulo" (UTC-3) subtrai 3 horas de
+// uma meia-noite UTC e cai no dia anterior — exatamente o bug relatado.
+// A correção é sempre ler de volta em UTC, recuperando o mesmo dia que
+// foi digitado, independente do fuso do servidor ou de quem lê a tela.
+// Nunca usar esta função pra um INSTANTE real (ex: createdAt de um log).
+export function formatarDataCalendario(valor: Date | string | null): string {
+  if (!valor) return "—";
+  const data = typeof valor === "string" ? new Date(valor) : valor;
+  return data.toLocaleDateString("pt-BR", { timeZone: "UTC" });
+}
+
+// "Hoje" como rótulo de calendário em America/Sao_Paulo — não
+// new Date().toISOString().slice(0, 10), que daria o dia em UTC (ex: às
+// 22h de Brasília já é madrugada do dia seguinte em UTC, registraria o
+// pagamento um dia à frente do que realmente é "hoje" pra quem está
+// operando o sistema no Brasil). en-CA é o truque padrão pra Intl
+// devolver direto no formato YYYY-MM-DD.
+export function hojeEmSaoPauloComoDataUTC(): Date {
+  const hojeBR = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  return new Date(hojeBR);
+}

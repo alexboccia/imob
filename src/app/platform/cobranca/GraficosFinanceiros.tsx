@@ -13,9 +13,12 @@ import {
   Pie,
   Cell,
 } from "recharts";
+import { LineChart as LineChartIcon, PieChart as PieChartIcon, BarChart3, Users } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { reaisDeCentavos } from "@/lib/plan-schema";
 import type { PontoEvolucaoMensal, SituacaoFaturas, ReceitaPorPlano, PontoCrescimentoBase } from "@/lib/billing/dashboard-financeiro";
+
+const CORES_PLANO = ["#2563eb", "#7c3aed", "#0d9488", "#d97706", "#db2777", "#4f46e5"];
 
 // recharts já era a biblioteca de gráficos do projeto (Dashboard/Analytics)
 // — nenhuma dependência nova adicionada nesta fase. Cada gráfico tem
@@ -57,7 +60,8 @@ export function EvolucaoFinanceiraChart({ pontos }: { pontos: PontoEvolucaoMensa
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex flex-row items-center gap-2">
+        <LineChartIcon className="h-4 w-4 text-muted-foreground" />
         <CardTitle className="text-base">Evolução financeira</CardTitle>
       </CardHeader>
       <CardContent>
@@ -96,7 +100,8 @@ export function SituacaoFaturasChart({ situacao }: { situacao: SituacaoFaturas }
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex flex-row items-center gap-2">
+        <PieChartIcon className="h-4 w-4 text-muted-foreground" />
         <CardTitle className="text-base">Situação das faturas no mês</CardTitle>
       </CardHeader>
       <CardContent>
@@ -141,7 +146,8 @@ export function SituacaoFaturasChart({ situacao }: { situacao: SituacaoFaturas }
 export function ReceitaPorPlanoChart({ planos }: { planos: ReceitaPorPlano[] }) {
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex flex-row items-center gap-2">
+        <BarChart3 className="h-4 w-4 text-muted-foreground" />
         <CardTitle className="text-base">Receita recorrente por plano</CardTitle>
       </CardHeader>
       <CardContent>
@@ -150,27 +156,43 @@ export function ReceitaPorPlanoChart({ planos }: { planos: ReceitaPorPlano[] }) 
             Nenhuma assinatura ativa registrada ainda.
           </p>
         ) : (
-          <div className="space-y-3">
-            <div className="h-56" aria-hidden="true">
+          <div className="flex flex-col sm:flex-row items-center gap-4">
+            <div className="h-48 w-48 shrink-0" aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={planos} layout="vertical" margin={{ left: 8, right: 16 }}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border" horizontal={false} />
-                  <XAxis type="number" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-                  <YAxis type="category" dataKey="planoNome" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} width={90} />
+                <PieChart>
+                  <Pie
+                    data={planos}
+                    dataKey="mrrCents"
+                    nameKey="planoNome"
+                    innerRadius={40}
+                    outerRadius={70}
+                  >
+                    {planos.map((plano, indice) => (
+                      <Cell key={plano.planoNome} fill={CORES_PLANO[indice % CORES_PLANO.length]} />
+                    ))}
+                  </Pie>
                   <Tooltip
-                    formatter={(valor) => `R$ ${Number(valor).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`}
+                    formatter={(valor, _nome, item) => [
+                      `R$ ${(Number(valor as number) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`,
+                      (item.payload as ReceitaPorPlano).planoNome,
+                    ]}
                   />
-                  <Bar dataKey={(linha: ReceitaPorPlano) => linha.mrrCents / 100} fill="#7c3aed" radius={[0, 3, 3, 0]} />
-                </BarChart>
+                </PieChart>
               </ResponsiveContainer>
             </div>
-            <ul className="text-sm space-y-1">
-              {planos.map((plano) => (
-                <li key={plano.planoNome} className="flex items-center justify-between">
-                  <span>
-                    {plano.planoNome} ({plano.assinaturas})
+            <ul className="text-sm space-y-1.5 flex-1 w-full">
+              {planos.map((plano, indice) => (
+                <li key={plano.planoNome} className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: CORES_PLANO[indice % CORES_PLANO.length] }}
+                    />
+                    <span className="truncate">
+                      {plano.planoNome} ({plano.assinaturas})
+                    </span>
                   </span>
-                  <span className="font-medium">
+                  <span className="font-medium shrink-0">
                     {reais(plano.mrrCents)} · {plano.participacaoPercentual.toFixed(0)}%
                   </span>
                 </li>
@@ -189,7 +211,8 @@ export function CrescimentoBaseChart({ pontos }: { pontos: PontoCrescimentoBase[
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex flex-row items-center gap-2">
+        <Users className="h-4 w-4 text-muted-foreground" />
         <CardTitle className="text-base">Crescimento da base de clientes</CardTitle>
       </CardHeader>
       <CardContent>

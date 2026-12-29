@@ -7,7 +7,7 @@ import { PAPEIS_PLATAFORMA_TUDO, temPapelPlataforma } from "@/lib/platform/autho
 import { logPlatformActivity } from "@/lib/platform/audit";
 import { centavosDeReais } from "@/lib/plan-schema";
 import { precoEfetivoCents } from "@/lib/entitlements";
-import { mesValido, intervaloDoMes } from "@/lib/mes-cobranca";
+import { mesValido, intervaloDoMes, hojeEmSaoPauloComoDataUTC } from "@/lib/mes-cobranca";
 import { type ActionState, erroAcessoNegado, erroGenerico, sucesso } from "@/lib/action-result";
 
 // Dashboard de Cobrança — mesma filosofia da área de Cobrança da
@@ -106,7 +106,14 @@ export async function marcarFaturaPaga(
   if (invoice.status === "PAID") return erroGenerico("Esta fatura já está marcada como paga.");
   if (invoice.status === "VOID") return erroGenerico("Fatura anulada não pode ser marcada como paga.");
 
-  let paidAt = new Date();
+  // Fase 150.1: paidAt é sempre um RÓTULO DE CALENDÁRIO ("dia em que foi
+  // pago"), nunca um instante preciso — mesma natureza de dueDate/
+  // currentPeriodEnd (ver formatarDataCalendario em @/lib/mes-cobranca).
+  // Por isso o default também nasce em meia-noite UTC do dia de hoje, não
+  // `new Date()`: um `new Date()` guardaria hora/minuto reais, e exibir
+  // esse instante depois como UTC poderia mostrar o dia seguinte pra quem
+  // marca a fatura como paga à noite no horário de Brasília.
+  let paidAt = hojeEmSaoPauloComoDataUTC();
   const dataPagamentoRaw = formData.get("dataPagamento");
   if (typeof dataPagamentoRaw === "string" && dataPagamentoRaw) {
     const parsed = new Date(dataPagamentoRaw);
