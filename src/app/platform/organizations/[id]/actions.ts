@@ -366,6 +366,21 @@ export async function atualizarCobranca(
     });
   }
 
+  // Fase 150 (Central Financeira): BillingEvent é o único jeito de
+  // calcular "novas assinaturas"/"cancelamentos por mês" depois — ambos
+  // são EVENTOS, não estados, e Subscription só guarda o estado atual.
+  // Escrito PROSPECTIVAMENTE: nenhum evento é inventado para o passado
+  // (ver src/lib/billing/dashboard-financeiro.ts).
+  if (!assinaturaAtual && statusNovo === "ACTIVE") {
+    await prismaPlatform.billingEvent.create({
+      data: { organizationId, type: "ASSINATURA_INICIADA", payload: { planId: organizacao.planId } },
+    });
+  } else if (assinaturaAtual && assinaturaAtual.status !== "CANCELED" && statusNovo === "CANCELED") {
+    await prismaPlatform.billingEvent.create({
+      data: { organizationId, type: "ASSINATURA_CANCELADA", payload: { statusAnterior: assinaturaAtual.status } },
+    });
+  }
+
   await logPlatformActivity({
     platformOperatorId: operador.id,
     action: "BILLING_UPDATED",
@@ -382,6 +397,7 @@ export async function atualizarCobranca(
   });
 
   revalidatePath(`/platform/organizations/${organizationId}`);
+  revalidatePath("/platform/cobranca");
   return sucesso("Cobrança atualizada.");
 }
 

@@ -168,3 +168,67 @@ export async function anularFatura(
   revalidatePath("/platform/cobranca");
   return sucesso("Fatura anulada.");
 }
+
+// Lançamento EM LOTE (briefing Fase 150, seção 5 — aba Faturas): mesma
+// regra de lancarFatura (um por organização por mês, valor = preço
+// efetivo do plano), só que para TODAS as organizações elegíveis de uma
+// vez — nunca organizações Demo (nunca entram em receita real) nem sem
+// assinatura ACTIVE (nada a cobrar). Continua idempotente: reexecutar no
+// mesmo mês só cria fatura pras que ainda não têm, nunca duplica.
+export async function lancarFaturasEmLote(
+  _prevState: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const operador = await requirePlatformOperator();
+  if (!temPapelPlataforma(operador.role, PAPEIS_PLATAFORMA_TUDO)) return erroAcessoNegado();
+
+  const mes = formData.get("mes");
+  if (typeof mes !== "string" || !mesValido(mes)) return erroGenerico("Mês inválido.");
+  const { inicio, fim } = intervaloDoMes(mes);
+
+  const organizacoes = await prismaPlatform.organization.findMany({
+    where: { isDemo: false, active: true, subscriptions: { some: { status: "ACTIVE" } } },
+    select: {
+      id: true,
+      priceMonthlyCentsOverride: true,
+      plan: { select: { priceMonthlyCents: true } },
+      subscriptions: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true } },
+      invoices: { where: { dueDate: { gte: inicio, lt: fim }, status: { not: "VOID" } }, select: { id: true } },
+    },
+  });
+
+  let criadas = 0;
+  let puladas = 0;
+  for (const org of organizacoes) {
+    if (org.invoices.length > 0) {
+      puladas += 1;
+      continue;
+    }
+    const amountCents = precoEfetivoCents(org.priceMonthlyCentsOverride, org.plan.priceMonthlyCents);
+    if (amountCents === null) {
+      puladas += 1;
+      continue;
+    }
+    await prismaPlatform.invoice.create({
+      data: {
+        organizationId: org.id,
+        subscriptionId: org.subscriptions[0]?.id ?? null,
+        status: "OPEN",
+        amountCents,
+        currency: "BRL",
+        dueDate: inicio,
+      },
+    });
+    criadas += 1;
+  }
+
+  await logPlatformActivity({
+    platformOperatorId: operador.id,
+    action: "INVOICE_BATCH_CREATED",
+    entity: "Invoice",
+    metadata: { mes, criadas, puladas },
+  });
+
+  revalidatePath("/platform/cobranca");
+  return sucesso(`${criadas} fatura(s) lançada(s). ${puladas} organização(ões) já tinha(m) fatura neste mês ou não tinha(m) preço definido.`);
+}
