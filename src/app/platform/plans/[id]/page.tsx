@@ -72,7 +72,13 @@ export default async function PlatformPlanDetailsPage({
 
       {aba === "visao-geral" && <VisaoGeralTab plano={plano} metricas={metricas} />}
       {aba === "dados-gerais" && <DadosGeraisTab plano={plano} />}
-      {aba === "precos" && <PrecosTab plano={plano} historico={historicoPreco} />}
+      {aba === "precos" && (
+        <PrecosTab
+          plano={plano}
+          historico={historicoPreco}
+          organizacoes={organizacoes.map((o) => ({ id: o.id, name: o.name }))}
+        />
+      )}
       {aba === "limites" && <LimitesTab planId={plano.id} planLimits={plano.planLimits} />}
       {aba === "funcionalidades" && <FuncionalidadesTab planModules={plano.planModules} />}
       {aba === "organizacoes" && <OrganizacoesTab organizacoes={organizacoes} />}

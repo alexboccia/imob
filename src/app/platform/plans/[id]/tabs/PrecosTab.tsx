@@ -4,6 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { reaisDeCentavos } from "@/lib/plan-schema";
 import type { AlteracaoPrecoPlano } from "@/lib/platform/plano-detalhe";
+import { AnaliseImpactoForm } from "../AnaliseImpactoForm";
 
 type Plano = {
   id: string;
@@ -18,7 +19,15 @@ type Plano = {
 // gravada desde a Fase P.9), nunca uma tabela nova de versionamento —
 // essa tabela só seria justificada se a Fase 152.4 precisar de vigência
 // futura agendada, o que ainda não existe.
-export function PrecosTab({ plano, historico }: { plano: Plano; historico: AlteracaoPrecoPlano[] }) {
+export function PrecosTab({
+  plano,
+  historico,
+  organizacoes,
+}: {
+  plano: Plano;
+  historico: AlteracaoPrecoPlano[];
+  organizacoes: { id: string; name: string }[];
+}) {
   return (
     <div className="space-y-4">
       <Card>
@@ -51,6 +60,15 @@ export function PrecosTab({ plano, historico }: { plano: Plano; historico: Alter
             &ldquo;só para novas contratações&rdquo;: é uma decisão V1 deliberada (ver
             src/app/platform/plans/[id]/actions.ts).
           </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Análise de impacto e alteração de preço</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <AnaliseImpactoForm planId={plano.id} precoAtualCents={plano.priceMonthlyCents} organizacoes={organizacoes} />
         </CardContent>
       </Card>
 
