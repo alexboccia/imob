@@ -42,6 +42,9 @@ export default async function PlatformPlansPage() {
           <Link href="/platform/plans/comparar" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
             Comparar planos
           </Link>
+          <Link href="/platform/plans/monitoramento" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            Monitoramento de utilização
+          </Link>
           <Link href="/platform/plans/nova" className={cn(buttonVariants({ size: "sm" }))}>
             Criar plano
           </Link>
